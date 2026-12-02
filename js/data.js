@@ -292,17 +292,17 @@ const gainRage=(n,why)=>{if(S.run.cls!=='warrior'||n<=0)return;const was=S.rage;
 
 /* ---------- The foes: floors 1-5 each draw one of three, then the knight and the Demon King ---------- */
 const FOES=[
- {key:'wolf',floor:'第 1 层',name:'灰鬃野狼',lane:'野狼',hp:70,
-  rules:['<b>扑咬</b>：每 3 拍里扑咬 2 次，每次 9 点。','<b>狂性</b>：生命 ≤ 30 后每一拍都咬，每次 7 点。','战士：每一口都是怒气。刺客：咬的那拍会断连击，用「闪身」躲开。'],
+ {key:'wolf',floor:'第 1 层',name:'灰鬃野狼',lane:'野狼',hp:120,
+  rules:['<b>扑咬</b>：每 3 拍里扑咬 2 次，每次 9 点。','<b>狂性</b>：生命 ≤ 45 后每一拍都咬，每次 7 点。','战士：每一口都是怒气。刺客：咬的那拍会断连击，用「闪身」躲开。'],
   reward:['echo','charge','haste'],stagger:2,
   open:'黑暗里亮起一双眼睛。开战。',
   init:()=>({mad:false}),
   beat(b){if(S.E.mad)ev({beat:b,side:'e',label:'咬',dmg:7});else if(b%3!==0)ev({beat:b,side:'e',label:'咬',dmg:9})},
-  onDealt(){if(!S.E.mad&&S.ehp<=30&&S.ehp>0){S.E.mad=true;const c=cur();S.events=S.events.filter(e=>!(e.side==='e'&&e.beat>c));for(let b=c+1;b<=S.genUpTo;b++)foeBeat(this,b);log('野狼红了眼，每一拍都扑上来！');banner('狂性','FRENZY',true)}},
+  onDealt(){if(!S.E.mad&&S.ehp<=45&&S.ehp>0){S.E.mad=true;const c=cur();S.events=S.events.filter(e=>!(e.side==='e'&&e.beat>c));for(let b=c+1;b<=S.genUpTo;b++)foeBeat(this,b);log('野狼红了眼，每一拍都扑上来！');banner('狂性','FRENZY',true)}},
   status:()=>S.E.mad?'<span class="tag p2">狂性</span>':'',
   rage:()=>S.E.mad},
 
- {key:'bat',floor:'第 1 层',name:'吸血蝠',lane:'蝙蝠',hp:65,
+ {key:'bat',floor:'第 1 层',name:'吸血蝠',lane:'蝙蝠',hp:110,
   rules:['<b>撕咬</b>：每 3 拍里咬 2 次，每次 9 点。','<b>吸血</b>：撕咬真正打到你身上的伤害，蝙蝠全部回给自己。格挡、闪身、残影、弹反都能让它喝不到血。','战士：盾放在撕咬上，挡下的就是它喝不到的。刺客：每 3 拍有一拍它不咬，正好背刺。法师：吟唱被咬断就是双亏，先用寒冰枪把撕咬推开。'],
   reward:['echo','charge','ghost'],stagger:2,
   open:'头顶传来一阵扑翅声。开战。',
@@ -311,18 +311,18 @@ const FOES=[
   onHeroHit(es,x){if(!es.length||x<=0||S.ehp<=0)return;const h=Math.min(x,S.emax-S.ehp);if(h){S.ehp+=h;flt('enemy','吸血 +'+h,'heal');log(`吸血：蝙蝠回复 ${h} 点生命。`)}},
   status:()=>'<span class="tag">吸血 · 咬到多少回多少</span>'},
 
- {key:'skeleton',floor:'第 1 层',name:'骷髅兵',lane:'骷髅',hp:55,
-  rules:['<b>骨刃</b>：每 3 拍里砍 2 次，每次 10 点。','<b>重组</b>：第一次被打倒时，骨头会拼回去，带着 25 点生命再站起来。','<b>粉碎</b>：打倒它的那一下如果单次 15 点及以上（共鸣、蓄时、裂地斩、火球……），骨头直接碎掉，不会重组。','战士留一记共鸣或裂地斩收尾；刺客攒一手绝杀；法师把火球留到最后。'],
+ {key:'skeleton',floor:'第 1 层',name:'骷髅兵',lane:'骷髅',hp:95,
+  rules:['<b>骨刃</b>：每 3 拍里砍 2 次，每次 10 点。','<b>重组</b>：第一次被打倒时，骨头会拼回去，带着 40 点生命再站起来。','<b>粉碎</b>：打倒它的那一下如果单次 15 点及以上（共鸣、蓄时、裂地斩、火球……），骨头直接碎掉，不会重组。','战士留一记共鸣或裂地斩收尾；刺客攒一手绝杀；法师把火球留到最后。'],
   reward:['echo','charge','haste'],
   open:'一堆白骨咔咔作响地站了起来。开战。',
   init:()=>({up:false}),
   beat(b){if(b%3!==1)ev({beat:b,side:'e',label:'砍',dmg:10})},
   onDealt(x){if(S.ehp>0||S.E.up)return;S.E.up=true;if(x>=15){log(`粉碎！${x} 点的一击把骨头砸成了粉。`);banner('粉碎','SHATTER');return}
-    S.ehp=25;flt('enemy','重组','info');log('骷髅散了架……又咔咔地拼了回去，带着 25 点生命站起来。');banner('重组','REASSEMBLE',true)},
+    S.ehp=40;flt('enemy','重组','info');log('骷髅散了架……又咔咔地拼了回去，带着 40 点生命站起来。');banner('重组','REASSEMBLE',true)},
   status:()=>S.E.up?'<span class="tag p2">已重组</span>':'<span class="tag">重组 · 最后一击 ≥15 才能粉碎</span>',
   rage:()=>S.E.up},
 
- {key:'beetle',floor:'第 2 层',name:'铁壳甲虫',lane:'甲虫',hp:95,
+ {key:'beetle',floor:'第 2 层',name:'铁壳甲虫',lane:'甲虫',hp:160,
   rules:['<b>铁甲</b>：单拍低于 7 点的伤害无效。毒伤无视铁甲。','<b>蜷缩</b>：每 4 拍蜷成一团（灰色「缩」），那一拍你的攻击全部无效。蜷缩可以被「迟滞」「错位」挪开。','<b>撞击</b>：每 3 拍里撞 2 次，每次 11 点。','刺客的小刀很难打穿它，靠共鸣、标记和淬毒。'],
   reward:['stasis','gather','rewind'],
   open:'铁壳摩擦石地，发出刺耳的声音。开战。',
@@ -331,7 +331,7 @@ const FOES=[
   mod:(x,o)=>{if(o.src==='poison'||o.src==='true')return x;if(o.beat&&at(o.beat,'e').some(e=>e.na))return 0;return x<7?0:x},modNote:'铁甲 · 无效',modShort:'铁甲',
   status:()=>'<span class="tag">铁甲 · 低于 7 无效</span>'},
 
- {key:'spider',floor:'第 2 层',name:'剧毒织蛛',lane:'蜘蛛',hp:90,
+ {key:'spider',floor:'第 2 层',name:'剧毒织蛛',lane:'蜘蛛',hp:155,
   rules:['<b>毒牙</b>：每 3 拍里咬 2 次，每次 8 点。','<b>蛛毒</b>：毒牙咬中你，你身上叠 3 层毒（最多 6 层）；之后每拍掉 1 点生命、毒减 1 层。蛛毒不会打断吟唱，也不给怒气。','别让它咬到：战士举盾、拼刀；刺客闪身；法师用寒冰枪和迟滞把毒牙推开。「回溯」也能把毒掉的血一起拿回来。'],
   reward:['stasis','gather','rewind'],
   open:'齿轮缝里垂下一根发亮的丝。开战。',
@@ -341,7 +341,7 @@ const FOES=[
   afterBeat(){if(S.E.tox>0&&!S.over){S.E.tox--;log('蛛毒发作，你掉了 1 点生命。');dealHero(1,[],{thorn:true})}},
   status:()=>'<span class="tag">毒牙 · 咬中叠 3 层毒</span>'+(S.E.tox?`<span class="tag p2">你中毒 ${S.E.tox}</span>`:'')},
 
- {key:'gargoyle',floor:'第 2 层',name:'钟楼石像鬼',lane:'石像鬼',hp:95,
+ {key:'gargoyle',floor:'第 2 层',name:'钟楼石像鬼',lane:'石像鬼',hp:160,
   rules:['<b>俯扑</b>：每 3 拍里扑 2 次，每次 11 点。','<b>石肤</b>：它不俯扑的拍，以及立刻结算的牌，伤害减半。只有它俯扑的那一拍吃全额伤害。毒伤无视石肤。','战士：普攻撞上俯扑就是全额，用战吼、蓄时把拼刀打赢。刺客：在俯扑拍闪身白打，或者靠淬毒。法师：把释放拍对准俯扑，用屏障护住吟唱。'],
   reward:['stasis','gather','rewind'],
   open:'檐角的石像慢慢转过了脖子。开战。',
@@ -350,7 +350,7 @@ const FOES=[
   mod:(x,o)=>{if(o.src==='poison'||(o.beat&&atkE(o.beat).length))return x;return Math.floor(x/2)},modNote:'石肤 · 减半',modShort:'石肤',
   status:()=>'<span class="tag">石肤 · 只有俯扑拍吃全额</span>'},
 
- {key:'slime',floor:'第 3 层',name:'分裂史莱姆',lane:'史莱姆',hp:100,
+ {key:'slime',floor:'第 3 层',name:'分裂史莱姆',lane:'史莱姆',hp:170,
   rules:['<b>黏击</b>：每 3 拍里黏 2 次，基础 9 点。','<b>分裂</b>：单次受到 15 点及以上的伤害就分裂一次（最多 3 次），之后每次黏击 +3。','<b>细碎</b>：低于 15 的伤害不会让它分裂。刺客的连击、毒、小刀都很合适；战士的裂地斩和大共鸣要算好时机再用。'],
   reward:['unity','stop','paradox'],
   open:'一团软泥蠕动着挡住了楼梯。开战。',
@@ -361,7 +361,7 @@ const FOES=[
   status:()=>`<span class="tag">分裂 ${S.E.split}/3</span>`,
   rage:()=>S.E.split>=3},
 
- {key:'mirror',floor:'第 3 层',name:'镜之妖精',lane:'妖精',hp:90,
+ {key:'mirror',floor:'第 3 层',name:'镜之妖精',lane:'妖精',hp:155,
   rules:['<b>镜影</b>：每 3 拍有一面镜影，那一拍你的攻击全部被吞掉；法术、毒和残影反击不受影响。用「迅步」「蓄时」把攻击挪出去，或用「错位」把镜影换走。','<b>镜饲</b>：镜影每吞掉一拍攻击，妖精回复 6 点生命。','<b>碎光</b>：镜影之间的两拍各一次，每次 9 点。','法师几乎不怕镜影；战士和刺客得学会挪动自己的攻击。'],
   reward:['unity','stop','paradox'],
   open:'钟面玻璃里，有个影子对你眨了眨眼。开战。',
@@ -370,7 +370,7 @@ const FOES=[
   onMirror(){const h=Math.min(6,S.emax-S.ehp);if(h){S.ehp+=h;flt('enemy','+'+h,'heal');log(`镜饲：妖精回复 ${h} 点生命。`)}},
   status:()=>'<span class="tag">镜影 · 每 3 拍吞掉攻击</span>'},
 
- {key:'puppet',floor:'第 3 层',name:'发条傀儡',lane:'傀儡',hp:100,
+ {key:'puppet',floor:'第 3 层',name:'发条傀儡',lane:'傀儡',hp:170,
   rules:['<b>锤击</b>：每 3 拍里锤 2 次，基础 8 点。','<b>上弦</b>：它的行动每被你的牌延后一次（迟滞、错位、静滞领域、时停、寒冰枪、感电），发条就拧紧一圈，之后每次锤击 +2（最多 5 圈）。','<b>松弦</b>：拼刀弹反它，发条松掉 2 圈。','别拖它，正面接：战士举盾拼刀；刺客用闪身和残影；法师少用冰，靠屏障硬扛。'],
   reward:['echo','haste','ghost'],
   open:'咔哒、咔哒，傀儡背上的发条转了起来。开战。',
@@ -383,7 +383,7 @@ const FOES=[
   status:()=>`<span class="tag ${S.E.wind>=4?'p2':''}">上弦 ${S.E.wind}/5</span>`,
   rage:()=>S.E.wind>=4},
 
- {key:'treant',floor:'第 4 层',name:'荆棘树人',lane:'树人',hp:110,
+ {key:'treant',floor:'第 4 层',name:'荆棘树人',lane:'树人',hp:185,
   rules:['<b>荆棘</b>：每次受到伤害，反刺你 2 点（毒伤除外）。反刺不会打断吟唱，也不给怒气。','<b>横扫</b>：每 5 拍一次 22 点，很慢但很痛。','<b>藤鞭</b>：横扫之间连抽 2 次，每次 7 点。','<b>生长</b>：每回合结束回复 6 点生命。','刺客出手次数多，被扎得最狠，靠淬毒和绝杀；战士举盾挡横扫；法师一发大火球最划算。'],
   reward:['stasis','haste','rewind'],
   open:'枝条沙沙作响，荆棘一根根竖起。开战。',
@@ -393,7 +393,7 @@ const FOES=[
   turnEnd(){const h=Math.min(6,S.emax-S.ehp);if(h){S.ehp+=h;flt('enemy','+'+h,'heal');log(`生长：树人回复 ${h} 点生命。`)}},
   status:()=>'<span class="tag">荆棘 · 每击反刺 2</span><span class="tag">每回合回 6</span>'},
 
- {key:'ogre',floor:'第 4 层',name:'独眼巨魔',lane:'巨魔',hp:140,
+ {key:'ogre',floor:'第 4 层',name:'独眼巨魔',lane:'巨魔',hp:240,
   rules:['<b>连拳</b>：每 6 拍里连打 3 拳，每拳 8 点。','<b>钟锤</b>：连拳之后隔一拍砸下钟锤，26 点，被时间锁定。','<b>震荡</b>：钟锤打到你身上，下回合少 1 粒时之砂。','血厚但慢：战士把盾放在钟锤上；刺客在钟锤拍闪身；法师在两锤之间吟唱大法术。'],
   reward:['stasis','haste','rewind'],
   open:'地板随着它的脚步一下下震动。开战。',
@@ -404,7 +404,7 @@ const FOES=[
   status:()=>'<span class="tag">钟锤 · 锁定</span>'+(S.E.daze?'<span class="tag p2">你被震荡</span>':''),
   rage:()=>foeE(e=>e.label==='钟锤'&&e.beat<S.beat+3).length>0},
 
- {key:'banshee',floor:'第 4 层',name:'哀泣女妖',lane:'女妖',hp:115,
+ {key:'banshee',floor:'第 4 层',name:'哀泣女妖',lane:'女妖',hp:195,
   rules:['<b>虚体</b>：单次伤害最多 12 点，多出来的穿体而过（毒伤除外）。','<b>冥爪</b>：每 6 拍里抓 3 次，每次 9 点。','<b>尖啸</b>：每 6 拍一次 14 点，紧跟在第一爪后面。尖啸打到你身上，下回合少抽 1 张牌。','大招打她很亏：刺客的多段和毒最合适；战士多拼刀、少攒重击；法师用雷暴和元素反应凑多段。'],
   reward:['echo','haste','ghost'],
   open:'钟声里混进了一声长长的哭嚎。开战。',
@@ -415,7 +415,7 @@ const FOES=[
   turnStart(first){if(!first)S.E.hush=0},
   status:()=>'<span class="tag">虚体 · 单次最多 12</span>'+(S.E.hush?'<span class="tag p2">下回合少抽 1</span>':'')},
 
- {key:'shaman',floor:'第 5 层',name:'哥布林萨满',lane:'萨满',hp:110,
+ {key:'shaman',floor:'第 5 层',name:'哥布林萨满',lane:'萨满',hp:185,
   rules:['<b>图腾</b>（12 点）：图腾在的时候，你的每一下伤害都先打在图腾上，打碎图腾那一下不会溢出到萨满身上。图腾在场时萨满每回合结束回复 6 点。','<b>重立图腾</b>：图腾碎了，每 3 回合会重新立起来。','<b>巫火</b>：每 3 拍里 2 次，每次 11 点。','战士难攒怒气；刺客的多段小刀砸图腾最快；法师的一发大招打在图腾上很浪费，先用小法术或普攻敲碎它。'],
   reward:['unity','stop','paradox'],
   open:'图腾上的眼睛亮了。开战。',
@@ -426,7 +426,7 @@ const FOES=[
   turnStart(first){if(!first&&S.E.totem<=0&&S.turn-S.E.broke>=3){S.E.totem=12;log('萨满重新立起了图腾。');flt('enemy','图腾','info')}},
   status:()=>S.E.totem>0?`<span class="tag sh">图腾 ${S.E.totem}/12</span>`:`<span class="tag ok">图腾已碎 · ${Math.max(0,3-(S.turn-S.E.broke))} 回合后重立</span>`},
 
- {key:'thief',floor:'第 5 层',name:'时之窃贼',lane:'窃贼',hp:115,
+ {key:'thief',floor:'第 5 层',name:'时之窃贼',lane:'窃贼',hp:195,
   rules:['<b>快刀</b>：每 3 拍里 2 刀，基础 10 点。','<b>窃时</b>：快刀打到你身上，你的下一次普通攻击延后 1 拍（重击不受影响）。','<b>得手</b>：每偷到一次，快刀永久 +1（最多 +4）。','开局要稳：战士趁刀还轻，用战吼、蓄时多拼刀弹反；刺客用闪身保住连击；法师怕他打断吟唱，屏障和寒冰枪要早用。'],
   reward:['stasis','gather','rewind'],
   open:'影子里有人轻轻笑了一声。开战。',
@@ -439,7 +439,7 @@ const FOES=[
   status:()=>`<span class="tag ${S.E.stole>=4?'p2':''}">得手 ${Math.min(4,S.E.stole)}/4</span>`,
   rage:()=>S.E.stole>=4},
 
- {key:'golem',floor:'第 5 层',name:'熔核魔像',lane:'魔像',hp:120,
+ {key:'golem',floor:'第 5 层',name:'熔核魔像',lane:'魔像',hp:205,
   rules:['<b>熔拳</b>：每 3 拍里 2 拳，每拳 8 点 + 热度。','<b>升温</b>：每回合结束热度 +1（最多 8）。','<b>冷却</b>：单次 15 点及以上的伤害，或寒冰枪命中，热度清零。','<b>熔甲</b>：单拍低于 4 点的伤害无效（毒伤除外）。','战士用共鸣和裂地斩定时降温；刺客攒连击、上毒，用绝杀降温；法师的寒冰枪是天生的克星。'],
   reward:['unity','stop','paradox'],
   open:'锅炉门被一拳砸开，热浪扑面而来。开战。',
@@ -453,7 +453,7 @@ const FOES=[
   status:()=>`<span class="tag">熔甲 · 低于 4 无效</span><span class="tag ${S.E.heat>=5?'p2':''}">热度 ${S.E.heat}/8</span>`,
   rage:()=>S.E.heat>=5},
 
- {key:'knight',floor:'第 6 层',name:'黑铁骑士',lane:'骑士',hp:180,
+ {key:'knight',floor:'第 6 层',name:'黑铁骑士',lane:'骑士',hp:210,
  moods:true,
   rules:['<b>重甲</b>：单拍伤害低于 10 会被减半。','<b>盾反</b>：灰色「盾」的那一拍，你打过去的伤害一半弹回你身上，骑士不受伤。盾可以被「迟滞」「错位」挪开。','<b>斩击</b>：除了举盾的拍，每 3 拍里斩 2 次，每次 10 点。','<b>重劈</b>：每 12 拍一次 28 点，被时间锁定。','<b>怒斩</b>：血量过半后斩击变成 13 点。','三个职业都得用上全部本事：没有专门针对谁。'],
   reward:['echo','haste','ghost','charge'],
@@ -462,7 +462,7 @@ const FOES=[
   beat(b){const m=b%12;if(m===0)ev({beat:b,side:'e',kind:'j',label:'重劈',dmg:28,locked:true});else if(m%3!==0&&m!==4&&m!==10)ev({beat:b,side:'e',label:'斩',dmg:S.E.phase===2?13:10});else if(m===4||m===10)ev({beat:b,side:'e',label:'盾',dmg:0,na:true,sh:true})},
   mod:(x,o)=>{if(o.beat&&at(o.beat,'e').some(e=>e.sh)&&o.src!=='poison'&&o.src!=='true')return 0;return armored(x)},modNote:'重甲 · 减半',modShort:'重甲',
   take(x,o,raw){if(o.beat&&at(o.beat,'e').some(e=>e.sh)&&o.src!=='poison'&&o.src!=='true'){const r=Math.floor(raw/2);flt('enemy','盾反！','info');if(r>0){log(`盾反：骑士把 ${r} 点伤害弹了回来。`);dealHero(r,[],{thorn:true})}return 0}return x},
-  onDealt(){if(S.E.phase===1&&S.ehp<=90&&S.ehp>0){S.E.phase=2;foeE(e=>e.label==='斩').forEach(e=>e.dmg=twD(13));log('骑士扔掉了披风，第二阶段·怒斩！斩击变成 13 点。');flt('enemy','怒斩！','info');banner('怒斩','PHASE II · 第二阶段',true)}},
+  onDealt(){if(S.E.phase===1&&S.ehp*2<=S.emax&&S.ehp>0){S.E.phase=2;foeE(e=>e.label==='斩').forEach(e=>e.dmg=twD(13));log('骑士扔掉了披风，第二阶段·怒斩！斩击变成 13 点。');flt('enemy','怒斩！','info');banner('怒斩','PHASE II · 第二阶段',true)}},
   status:()=>'<span class="tag">重甲</span>'+(S.E.phase===2?'<span class="tag p2">怒斩</span>':''),
   rage:()=>S.E.phase===2,
   mood:()=>S.E.phase===2?'rage':foeE(e=>e.label==='重劈'&&e.beat<S.beat+3).length?'judge':'calm'},
@@ -536,7 +536,7 @@ FOES.forEach(f=>{f.img=`img/foes/${f.key}.jpg`;f.portrait=`img/foes/${f.key}_p.j
 const TOWER=[['wolf','bat','skeleton'],['beetle','spider','gargoyle'],['slime','mirror','puppet'],['treant','ogre','banshee'],['shaman','thief','golem'],['knight'],['king']];
 const rollFoes=()=>TOWER.map(p=>p[Math.floor(Math.random()*p.length)]);
 const FL=()=>FOE[S.foeKey||S.run.foes[S.stage]];
-// between floors: max HP +5, and only 15% of it comes back; the rest is for the spinning wheel and the weavery to mend
-const FLOOR_HEAL=.15;
+// between floors: max HP +5, and only a quarter of it comes back; the rest is for the spinning wheel and the weavery to mend
+const FLOOR_HEAL=.25;
 // the blood archetype hits harder below this share of max HP (血怒)
 const BLOOD_AT=.7;
