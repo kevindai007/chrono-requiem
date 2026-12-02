@@ -213,11 +213,12 @@ const FATES={
   hale:{d:s=>`本场生命最多少 ${10+2*s} 点`,ok:()=>S.hp0-S.hp<=10+2*S.stage,pay:.5,plus:0}
 };
 const FATE_COST=8;
+const fateCost=()=>asc(7)?14:FATE_COST;
 const fateGold=k=>Math.round(loot()*FATES[k].pay)+FATES[k].plus;
-const fateTerms=k=>`做到了，这场的金线${FATES[k].pay===1?'翻倍':'多拿一半'}${FATES[k].plus?`，再加 ${FATES[k].plus}`:''}；没做到，生命 −${FATE_COST}`;
+const fateTerms=k=>`做到了，这场的金线${FATES[k].pay===1?'翻倍':'多拿一半'}${FATES[k].plus?`，再加 ${FATES[k].plus}`:''}；没做到，生命 −${fateCost()}`;
 // true kept, false broken, null when no wager was taken
 const fateRes=()=>S.fate?.on?FATES[S.fate.k].ok():null;
-function payFate(run){const r=fateRes();if(r===true)run.gold+=fateGold(S.fate.k);else if(r===false)run.hp=Math.max(1,run.hp-FATE_COST)}
+function payFate(run){const r=fateRes();if(r===true)run.gold+=fateGold(S.fate.k);else if(r===false)run.hp=Math.max(1,run.hp-fateCost())}
 const knotPool=run=>Object.keys(KNOTS).filter(k=>!run.knots.includes(k)&&(!KNOTS[k].cls||KNOTS[k].cls===run.cls));
 const knotRow=run=>run.knots.length?`<span class="knots">${run.knots.map(k=>`<i title="${KNOTS[k].n}：${KNOTS[k].d}">${SVG.KNOT}</i>`).join('')}</span>`:'';
 // the sand a card costs right now: the golden shuttle makes the turn's first move card free
@@ -481,7 +482,7 @@ const FOES=[
     if(S.E.phase===2&&k==='warrior'){if(b%3===0)ev({beat:b,side:'e',label:'刻',dmg:10});return}
     if(S.E.phase===2&&k==='mage'){if(b%2===1)ev({beat:b,side:'e',label:'刻',dmg:6});return}
     if(b%3!==0)ev({beat:b,side:'e',label:'刻',dmg:10})},
-  fill(h){if(S.E.phase!==2)return;while(S.E.jNext<=h){ev({beat:S.E.jNext,side:'e',kind:'j',label:'审判',dmg:this.jDmg(),locked:true});S.E.jNext+=S.run.cls==='warrior'?6:8}},
+  fill(h){if(S.E.phase!==2)return;while(S.E.jNext<=h){ev({beat:S.E.jNext,side:'e',kind:'j',label:'审判',dmg:twD(this.jDmg()),locked:true});S.E.jNext+=S.run.cls==='warrior'?6:8}},
   take(x,o){if(S.E.phase===2&&S.run.cls==='rogue'&&x>0&&o.src!=='poison'){dealHero(1,[],{thorn:true});log('反甲刺了你 1 点。')}return x},
   turnEnd(){if(S.E.phase===2&&S.run.cls==='warrior'&&S.E.charge<8){S.E.charge=Math.min(8,S.E.charge+3);this.retune();log(`魔王蓄力到 ${S.E.charge} 层，审判升到 ${this.jDmg()} 点。`);flt('enemy','蓄力','info')}},
   mod:(x)=>armored(x),modNote:'齿轮护甲 · 减半',modShort:'护甲',
@@ -493,7 +494,7 @@ const FOES=[
       S.E.phase=2;S.E.jNext=c+4;
       S.events=S.events.filter(e=>!['g','w','d','k'].includes(e.side)&&!(e.side==='e'&&e.beat>c));
       S.events.forEach(e=>{if(e.side==='h'){e.rev=false;if(e.ch){e.dmg=Math.max(6,e.dmg-8);e.ch=false}}});
-      for(let b=c+1;b<=S.genUpTo;b++)this.beat(b);
+      for(let b=c+1;b<=S.genUpTo;b++)foeBeat(this,b);
       this.fill(S.genUpTo);
       const how={warrior:'刻刃放慢了，他开始蓄力。',rogue:'他披上了反甲。',mage:'刻刃变快了，专等你吟唱。'}[S.run.cls];
       log(`回拨：魔王拨动钟面，你布下的残影、盾、闪身、标记和蓄时全部归零。第二阶段·看穿！${how}`);banner('看穿','PHASE II · 第二阶段',true);
@@ -501,7 +502,7 @@ const FOES=[
     if(S.E.phase===2&&S.ehp<=120&&S.ehp>0){
       S.E.phase=3;
       S.events=S.events.filter(e=>!((e.side==='e'&&e.beat>c&&!e.fin)||e.side==='m'));
-      for(let b=c+1;b<=S.genUpTo;b++)this.beat(b);
+      for(let b=c+1;b<=S.genUpTo;b++)foeBeat(this,b);
       ev({beat:c+15,side:'e',kind:'j',label:'终焉',dmg:99,locked:true,noGhost:true,fin:true});
       log('永夜降临：视野缩短，刻刃加速。终焉钟鸣在 15 拍后落下！');banner('永夜','PHASE III · 终焉倒数',true);
     }
@@ -530,7 +531,14 @@ const TWISTS={
   gilded:{n:'镀金',d:'敌人每次攻击 +2；打赢了金线 +50%。',dd:2}
 };
 const TWIST_ODDS=.75;
-const twD=d=>S.tw&&TWISTS[S.tw].dd?Math.max(1,d+TWISTS[S.tw].dd):d;
+/* ---------- 天命: ten difficulty levels per class. Each level keeps every rule below it; clearing the summit at a level opens the next ---------- */
+const ASCENSION=['怪物每次攻击 +1','层间只回复 15% 生命','乱线的怪生命 +50%（原来 +25%）','金线收入 −20%','开局牌组里多一张乱线',
+  '每场战斗都有异纹（黑铁骑士和魔王除外）','命运之线没做到，生命 −14（原来 −8）','黑铁骑士和魔王每次攻击再 +2','开局最大生命 −10%','永夜魔王生命 +15%'];
+const ASC_MAX=ASCENSION.length;
+const asc=n=>(S?.run?.asc||0)>=n;
+const eliteHp=()=>asc(3)?1.5:1.25;
+// every change a fight makes to a foe's hit runs through here: the twist, and the 天命 levels that sharpen foes
+const twD=d=>Math.max(1,d+(S.tw&&TWISTS[S.tw].dd||0)+(asc(1)?1:0)+(asc(8)&&(FL().boss||FL().moods)?2:0));
 /* Tapestry art (tools/art/tapestry_art_brief.md): img/foes/<key>.jpg is the right half of the arena frieze (2:1), img/foes/<key>_p.jpg the briefing hunt scene */
 FOES.forEach(f=>{f.img=`img/foes/${f.key}.jpg`;f.portrait=`img/foes/${f.key}_p.jpg`});
 const TOWER=[['wolf','bat','skeleton'],['beetle','spider','gargoyle'],['slime','mirror','puppet'],['treant','ogre','banshee'],['shaman','thief','golem'],['knight'],['king']];
@@ -538,5 +546,6 @@ const rollFoes=()=>TOWER.map(p=>p[Math.floor(Math.random()*p.length)]);
 const FL=()=>FOE[S.foeKey||S.run.foes[S.stage]];
 // between floors: max HP +5, and only a quarter of it comes back; the rest is for the spinning wheel and the weavery to mend
 const FLOOR_HEAL=.25;
+const floorHeal=()=>asc(2)?.15:FLOOR_HEAL;
 // the blood archetype hits harder below this share of max HP (血怒)
 const BLOOD_AT=.7;

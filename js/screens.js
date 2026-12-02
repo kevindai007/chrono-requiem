@@ -46,12 +46,19 @@ function pkRow(k){
 function updateCasual(){const b=$('pkCasual');b.classList.toggle('on',CASUAL.v);b.setAttribute('aria-pressed',CASUAL.v);
   b.querySelector('small').textContent=CASUAL.v?'倒下了可以重试本层，这一局不计纪录':'倒下了整局结束，可以冲纪录'}
 $('pkCasual').onclick=()=>{CASUAL.v=!CASUAL.v;try{localStorage.setItem('cr-casual',CASUAL.v?'1':'0')}catch(e){}updateCasual();SFX('tap')};
+function updateAsc(){const top=ascOpen(pickSel);ASC.v=Math.min(ASC.v,top);const n=ASC.v;
+  $('ascDn').disabled=n<=0;$('ascUp').disabled=n>=top;
+  $('ascTx').innerHTML=`<b>天命 ${n}</b><small>${n?`${ASCENSION[n-1]}${n>1?`（含前 ${n-1} 级）`:''}`:top?`标准难度 · 已解锁到天命 ${top}`:'标准难度 · 登顶后解锁天命 1'}</small>`;
+  $('ascTx').title=n?ASCENSION.slice(0,n).map((r,i)=>`${i+1}. ${r}`).join('\n'):''}
+$('ascDn').onclick=()=>{ASC.v=Math.max(0,ASC.v-1);updateAsc();SFX('tap')};
+$('ascUp').onclick=()=>{ASC.v=Math.min(ascOpen(pickSel),ASC.v+1);updateAsc();SFX('tap')};
 function updatePick(){
   document.querySelectorAll('.pk-row').forEach(r=>{const on=r.dataset.cl===pickSel;r.classList.toggle('on',on);r.setAttribute('aria-pressed',on)});
   const C=CLASSES[pickSel],P=PICK[pickSel];
   $('pkCrest').innerHTML=crest(pickSel,P.col);
   $('pkWho').innerHTML=`<b>${C.n}</b><span>${P.la}</span>`;
   $('pkPitch').textContent=C.pitch;
+  if(ASC.pick!==pickSel){ASC.pick=pickSel;ASC.v=ascOpen(pickSel)}updateAsc();
 }
 function showClassPick(first){
   closePanel();
@@ -80,11 +87,12 @@ function showRules(intro){
       ${S.tw?`<section class="pp twbox"><h4 class="sh sm">异纹 · ${TWISTS[S.tw].n}</h4><p>这一只织得和别的不一样：${TWISTS[S.tw].d}</p></section>`:''}
       <section class="pp"><h4 class="sh sm">你的职业</h4><div class="cls"><span class="crest">${crest(k,PICK[k].col)}</span><div><h3>${C.n}</h3><div class="sub">${SVG.SWORD}${C.sub}</div></div><p>${C.rule}</p></div></section>
       ${S.fate&&(fresh||S.fate.on)?`<section class="pp fatebox"><h4 class="sh sm">命运之线</h4><p>${FATES[S.fate.k].d(S.stage)}。接下它：${fateTerms(S.fate.k)}。</p>${fresh?`<button class="btn ${S.fate.on?'go':''}" id="fateBtn">${S.fate.on?'已接下（再点放弃）':'接下'}</button>`:''}</section>`:''}
+      ${S.run.asc?`<section class="pp"><h4 class="sh sm">天命 ${S.run.asc}</h4><ul class="knotlist asc">${ASCENSION.slice(0,S.run.asc).map((r,i)=>`<li><i>${ROM[i+1]}</i><span>${r}</span></li>`).join('')}</ul></section>`:''}
       ${S.run.woven.length?`<section class="pp"><h4 class="sh sm">织入的怪物</h4><ul class="knotlist">${S.run.woven.map(k=>`<li><i class="wvi" style="background-image:url(img/weaves/${k}.png)"></i><b>${WEAVES[k].n}</b><span>${WEAVES[k].d}</span></li>`).join('')}</ul></section>`:''}
       ${S.run.knots.length?`<section class="pp"><h4 class="sh sm">线结</h4><ul class="knotlist">${S.run.knots.map(k=>`<li><i>${SVG.KNOT}</i><b>${KNOTS[k].n}</b><span>${KNOTS[k].d}</span></li>`).join('')}</ul></section>`:''}
       ${intro?'':`<section class="pp"><h4 class="sh sm">时间法则</h4>${rulesList([`时间轴上排着未来的行动：上方是敌人，下方是你。每回合 <b>${C.sand||3} 粒时之砂</b>，点「推进时间」结算亮色的 3 拍。`,
         '<b>共鸣</b>：多次攻击落在同一拍，总伤害 ×1.5（三次及以上 ×2）。<b>拼刀</b>：和敌人同拍且伤害更高就弹反，敌人攻击作废并硬直。',
-        '高塔七层：前五层每层从三只怪里随机遇到一只，第 6 层是黑铁骑士，塔顶是永夜魔王。每层打完最大生命 +5，只回复 ${Math.round(FLOOR_HEAL*100)}% 最大生命（要回更多血得去纺车或织坊），挑一张新牌，再从岔路里选一股走：织坊、纺车……打得越漂亮，拿到的金线越多。'])}</section>`}
+        '高塔七层：前五层每层从三只怪里随机遇到一只，第 6 层是黑铁骑士，塔顶是永夜魔王。每层打完最大生命 +5，只回复 ${Math.round(floorHeal()*100)}% 最大生命（要回更多血得去纺车或织坊），挑一张新牌，再从岔路里选一股走：织坊、纺车……打得越漂亮，拿到的金线越多。'])}</section>`}
       ${floorPicker()}
       <div class="acts"><button class="btn" id="pickBtn">${SVG.REDO}换职业重来</button><button class="btn go" id="startBtn">${SVG.SHUTTLE}${fresh?'开战':'继续'}</button></div>
     </div>
@@ -102,13 +110,14 @@ function logFight(){
 }
 // the best climb per class, kept in this browser: the highest floor reached, and the fewest turns to the summit
 function bestRecord(run,top){
-  let all={};if(run.casual){try{all=JSON.parse(localStorage.getItem('cr-best'))||{}}catch(e){}return {was:all[run.cls]||{floor:0},better:false,turns:run.log.reduce((a,x)=>a+x.turns,0),casual:true}}
+  const key=run.cls+(run.asc?'@'+run.asc:'');
+  let all={};if(run.casual){try{all=JSON.parse(localStorage.getItem('cr-best'))||{}}catch(e){}return {was:all[key]||{floor:0},better:false,turns:run.log.reduce((a,x)=>a+x.turns,0),casual:true}}
   try{all=JSON.parse(localStorage.getItem('cr-best'))||{}}catch(e){}
-  const was=all[run.cls]||{floor:0},turns=run.log.reduce((a,x)=>a+x.turns,0),now={floor:Math.max(was.floor,run.stage+1),turns:was.turns};
+  const was=all[key]||{floor:0},turns=run.log.reduce((a,x)=>a+x.turns,0),now={floor:Math.max(was.floor,run.stage+1),turns:was.turns};
   const better=top?!was.turns||turns<was.turns:run.stage+1>was.floor;
   if(top&&better)now.turns=turns;
-  try{localStorage.setItem('cr-best',JSON.stringify({...all,[run.cls]:now}))}catch(e){}
-  return {was,better,turns};
+  try{localStorage.setItem('cr-best',JSON.stringify({...all,[key]:now}))}catch(e){}
+  return {was,better,turns,opened:top&&ascUnlock(run)};
 }
 // the whole climb in one table: each fight, its turns, the life it cost and its best beat; then the record to beat next time
 function recapHtml(run,top){
@@ -117,9 +126,9 @@ function recapHtml(run,top){
     :(R.better?`新纪录：${CLASSES[run.cls].n}走到了第 ${ROM[run.stage+1]} 层`:`${CLASSES[run.cls].n}最远走到过第 ${ROM[R.was.floor]} 层${R.was.turns?`，最快 ${R.was.turns} 回合登顶`:''}`);
   const line=R.casual?`休闲织法，这一局不计纪录`:goal;
   return `<section class="pp recap"><h4 class="sh sm">这一局</h4>
-    <p class="rsum">战斗 <b>${L.length}</b> 场${tries?`（重试 ${tries} 次）`:''} · 共 <b>${sum('turns')}</b> 回合 · 弹反 <b>${sum('parries')}</b> 次 · 最高一拍 <b>${peak}</b></p>
+    <p class="rsum">${run.asc?`天命 <b>${run.asc}</b> · `:''}战斗 <b>${L.length}</b> 场${tries?`（重试 ${tries} 次）`:''} · 共 <b>${sum('turns')}</b> 回合 · 弹反 <b>${sum('parries')}</b> 次 · 最高一拍 <b>${peak}</b></p>
     <ol class="rlog">${L.map(x=>`<li class="${x.win?'':'lost'}"><em>${ROM[x.f+1]}</em><b>${x.foe}${x.elite?'<small>乱线</small>':''}</b><span>${x.turns} 回合</span><span>−${x.lost} 生命</span><span>${x.win?`最高 ${x.best}`:'倒下'}</span></li>`).join('')}</ol>
-    <p class="goal ${R.better?'new':''}">${SVG.KNOT}${line}</p></section>`;
+    <p class="goal ${R.better?'new':''}">${SVG.KNOT}${line}</p>${R.opened?`<p class="goal new">${SVG.KNOT}解锁天命 ${run.asc+1}：${ASCENSION[run.asc]}</p>`:''}</section>`;
 }
 function showEnd(){
   if(!$('scr').hidden&&$('scr').dataset.end===String(S.uid))return;
@@ -167,7 +176,7 @@ function showEnd(){
           ${WEAVES[F.key]&&!S.run.woven.includes(F.key)?`<button class="skipcard weave" id="weaveBtn"><span class="sk-ic"><i style="background-image:url(img/weaves/${F.key}.png)"></i></span><b>织入${F.lane}</b><i>不拿牌 · ${WEAVES[F.key].n}：${WEAVES[F.key].d}</i></button>`:''}
           <button class="skipcard" id="skipBtn"><span class="sk-ic">${SVG.SKIP}</span><b>直接上楼</b><i>不拿牌</i></button></div>
         <div class="journey ip">${S.run.foes.map((k,i)=>`<span class="jn ${i<=S.stage?'done':i===S.stage+1?'next':''}"><em>${ROM[i+1]}</em><i></i><span>${i<=S.stage+1?FOE[k].name:''}</span></span>`).join('')}</div>
-        ${S.fate?.on?`<p class="lead fate">${fateRes()?`命运之线 · 完成：金线再 <b>+${fateGold(S.fate.k)}</b>`:`命运之线 · 没有完成：生命 <b>−${FATE_COST}</b>`}</p>`:''}
+        ${S.fate?.on?`<p class="lead fate">${fateRes()?`命运之线 · 完成：金线再 <b>+${fateGold(S.fate.k)}</b>`:`命运之线 · 没有完成：生命 <b>−${fateCost()}</b>`}</p>`:''}
         <p class="lead"><span class="rwnote">当前牌组 ${S.run.deck.length} 张 · 金线 ${S.run.gold||0} <em>+${loot()}</em></span></p></div></div>`);
     const next=k=>nextFloor(k,true);
     document.querySelectorAll('.rewards .card').forEach(b=>b.onclick=()=>next(b.dataset.k));

@@ -3,7 +3,8 @@
 let S;
 function newRun(stage,cls,key){
   const C=CLASSES[cls];
-  const run={stage,cls,casual:CASUAL.v,maxhp:C.hp+5*stage,deck:GENERAL.concat(C.deck),foes:rollFoes(),gold:0,road:[],sewn:0,cut:0,knots:[],woven:[],tales:[],log:[]};run.hp=run.maxhp;
+  const a=ASC.v,hp=Math.round((C.hp+5*stage)*(a>=9?.9:1));
+  const run={stage,cls,casual:CASUAL.v,asc:a,maxhp:hp,deck:GENERAL.concat(C.deck,a>=5?['tangle']:[]),foes:rollFoes(),gold:0,road:[],sewn:0,cut:0,knots:[],woven:[],tales:[],log:[]};run.hp=run.maxhp;
   if(key)run.foes[stage]=key;
   startFight(run);
 }
@@ -13,8 +14,9 @@ function startFight(run,key){
   S={run,stage:run.stage,beat:1,turn:1,hp:run.hp??run.maxhp,maxhp:run.maxhp,ehp:F.hp,emax:F.hp,sand:CLASSES[run.cls].sand||3,debt:0,shield:0,barrier:0,med:false,iceArmor:false,lastSpell:null,
      best:null,turnCards:[],parried:false,parriedPrev:false,foresight:false,rage:0,rageMax:15,combo:0,comboMax:8,poison:0,chain:0,frost:0,refund:0,cry:false,smoke:[],dmgLast:0,dmgThis:0,resThis:false,played:null,lastPlayed:null,drawN:5,
      deck:lead(shuffle(run.deck.slice())),hand:[],discard:[],events:[],genUpTo:0,uid:1,over:null,log:[],pending:null,busy:false,resolving:null,hist:[],doneUpTo:0,E:F.init()};
-  if(key){S.foeKey=key;S.emax=S.ehp=Math.round(F.hp*1.25)}
-  const plain=F.boss||F.moods;S.ph=plain?0:Math.floor(Math.random()*6);S.tw=!plain&&Math.random()<TWIST_ODDS?shuffle(Object.keys(TWISTS))[0]:null;
+  if(key){S.foeKey=key;S.emax=S.ehp=Math.round(F.hp*eliteHp())}
+  if(F.boss&&asc(10))S.emax=S.ehp=Math.round(F.hp*1.15);
+  const plain=F.boss||F.moods;S.ph=plain?0:Math.floor(Math.random()*6);S.tw=!plain&&Math.random()<(asc(6)?1:TWIST_ODDS)?shuffle(Object.keys(TWISTS))[0]:null;
   if(S.tw&&TWISTS[S.tw].hp)S.emax=S.ehp=Math.round(S.emax*TWISTS[S.tw].hp);
   if(hasK('black'))S.ehp=Math.round(S.emax*.9);
   if(hasK('hourglass'))S.sand++;if(hasK('spindle'))S.drawN=6;if(hasK('rustnail'))S.rage=3;if(hasK('venomsac'))S.poison=5;
@@ -32,7 +34,7 @@ const lead=d=>d.filter(k=>CARDS[k].st!=='lead').concat(d.filter(k=>CARDS[k].st==
 function nextFloor(k,ui){const run=S.run;if(k){run.deck.push(k);if(CARDS[k].a)(run.picks??=[]).push(k)}run.gold=(run.gold||0)+loot();run.rift=false;run.maxhp+=5;run.hp=healTo();
   payFate(run);run.stage++;if(!ui)return startFight(run);run.road=ROAD[run.stage-1].slice();walk(run)}
 // gold thread for a win: a base that grows with the floor, one per 10 of the fight's best beat, two per parry
-const loot=()=>Math.round((18+3*S.stage+Math.floor((S.best?.d||0)/10)+2*(S.parries||0)+(FL().key==='knight'?30:0))*(hasK('abacus')?1.3:1)*(S.run.rift&&!S.foeKey?2:1)*(S.tw==='gilded'?1.5:1));
+const loot=()=>Math.round((18+3*S.stage+Math.floor((S.best?.d||0)/10)+2*(S.parries||0)+(FL().key==='knight'?30:0))*(hasK('abacus')?1.3:1)*(S.run.rift&&!S.foeKey?2:1)*(S.tw==='gilded'?1.5:1)*(asc(4)?.8:1));
 
 /* ---------- The road between floors: a queue of steps, so a longer journey is only a longer queue ---------- */
 // run.road holds the steps still to walk before the next fight. A step is a THREADS key, or 'fork': FORK_N different threads
@@ -48,7 +50,7 @@ const THREADS={
     peek:run=>[wheelHeal(run)?`歇息：回复 ${wheelHeal(run)} 点生命`:'生命是满的，歇息没有用','或者织补：免费给一张牌加绣']},
   tale:{n:'线头',la:'A LOOSE THREAD',w:3,to:'拉一拉线头',tg:['未知','ind'],d:'一根垂下来的线头，拉一拉看会发生什么。',ok:run=>Object.values(TALES).some(t=>!t.ok||t.ok(run)),go:(run,done)=>showTale(run,done),
     peek:()=>['一件说不准的事：有得也有失','不想要的话，可以走开']},
-  elite:{n:'乱线',la:'A TANGLED FOE',w:2,to:'迎战乱线',tg:['危险','red'],d:'下一层的另一只怪织错了，生命 +25%。打赢它挑一枚线结。',ok:run=>run.stage>=1&&TOWER[run.stage].length>1&&knotPool(run).length>0,
+  elite:{n:'乱线',la:'A TANGLED FOE',w:2,to:'迎战乱线',tg:['危险','red'],get d(){return `下一层的另一只怪织错了，生命 +${Math.round(eliteHp()*100-100)}%。打赢它挑一枚线结。`},ok:run=>run.stage>=1&&TOWER[run.stage].length>1&&knotPool(run).length>0,
     go:run=>{startFight(run,shuffle(TOWER[run.stage].filter(k=>k!==run.foes[run.stage]))[0]);render();showRules(true);banner('乱线',FL().name,true)},
     peek:run=>[`对手：${TOWER[run.stage].filter(k=>k!==run.foes[run.stage]).map(k=>FOE[k].name).join(' 或 ')}`,'打赢了：金线和一枚线结；不回血，不拿牌']},
   cache:{n:'宝线',la:'A GOLDEN KNOT',w:1,to:'取走宝线',tg:['奖励','gd'],d:'一束打好的金色线结，挑一枚带走。',ok:run=>run.stage>=2&&knotPool(run).length>0,go:(run,done)=>showKnotPick(run,done),
@@ -92,7 +94,7 @@ function rewardPool(run,F){
 // now and then a class card on offer comes already stitched, with a stitch drawn at random
 const STITCHED_ODDS=.25;
 // the life you climb to the next floor with: the floor raises your maximum by 5 and mends FLOOR_HEAL of it
-const healTo=()=>hasK('black')?S.hp:Math.min(S.maxhp+5,S.hp+Math.round((S.maxhp+5)*FLOOR_HEAL));
+const healTo=()=>hasK('black')?S.hp:Math.min(S.maxhp+5,S.hp+Math.round((S.maxhp+5)*floorHeal()));
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function draw(n){for(let i=0;i<n;i++){if(!S.deck.length){if(!S.discard.length)return;S.deck=shuffle(S.discard);S.discard=[]}S.hand.push(S.deck.pop())}}
 function ev(o){if(S.edge&&o.dmg&&(o.side==='h'||o.side==='c'))o.dmg+=S.edge;if(o.fx&&hasK('whetstone')&&!S.whet){S.whet=true;o.dmg+=6}o.id=S.uid++;S.events.push(o);return o}
@@ -331,6 +333,11 @@ function saveRun(){if(SIM||!SAVE.on||!S||S.busy)return;
 function loadRun(){try{return JSON.parse(localStorage.getItem(SAVE.key))}catch(e){return null}}
 // the casual weave: a fall can be retried from the start of that floor, and the climb is kept out of the records
 const CASUAL={v:false};
+// 天命: ASC.v is the level the next climb sets out at; cr-asc keeps, per class, the highest level opened in this browser
+const ASC={v:0};
+const ascOpen=cls=>{try{return Math.min(ASC_MAX,(JSON.parse(localStorage.getItem('cr-asc'))||{})[cls]||0)}catch(e){return 0}};
+function ascUnlock(run){if(run.casual||run.asc>=ASC_MAX||ascOpen(run.cls)>run.asc)return false;
+  try{const all=JSON.parse(localStorage.getItem('cr-asc'))||{};all[run.cls]=run.asc+1;localStorage.setItem('cr-asc',JSON.stringify(all))}catch(e){}return true}
 try{CASUAL.v=localStorage.getItem('cr-casual')==='1'}catch(e){}
 function sim(st,fn){
   const real=S;S=structuredClone(st);SIM=true;let out,res;
