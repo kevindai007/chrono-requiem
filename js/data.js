@@ -456,21 +456,25 @@ const FOES=[
 
  {key:'knight',floor:'第 6 层',name:'黑铁骑士',lane:'骑士',hp:210,
  moods:true,
-  rules:['<b>重甲</b>：单拍伤害低于 10 会被减半。','<b>盾反</b>：灰色「盾」的那一拍，你打过去的伤害一半弹回你身上，骑士不受伤。盾可以被「迟滞」「错位」挪开。','<b>斩击</b>：除了举盾的拍，每 3 拍里斩 2 次，每次 10 点。','<b>重劈</b>：每 12 拍一次 28 点，被时间锁定。','<b>怒斩</b>：血量过半后斩击变成 13 点。','三个职业都得用上全部本事：没有专门针对谁。'],
+  get rules(){return [`<b>誓约 · ${vow('knight').n}</b>：${vow('knight').d}`,'<b>重甲</b>：单拍伤害低于 10 会被减半。',...vow('knight').rules,'三个职业都得用上全部本事：没有专门针对谁。']},
   reward:['echo','haste','ghost','charge'],
   open:'黑铁甲胄轰然落地。开战。',
   init:()=>({phase:1}),
-  beat(b){const m=b%12;if(m===0)ev({beat:b,side:'e',kind:'j',label:'重劈',dmg:28,locked:true});else if(m%3!==0&&m!==4&&m!==10)ev({beat:b,side:'e',label:'斩',dmg:S.E.phase===2?13:10});else if(m===4||m===10)ev({beat:b,side:'e',label:'盾',dmg:0,na:true,sh:true})},
+  beat(b){const m=b%12,v=vowOf('knight'),cut=S.E.phase===2?13:10;
+    if(v==='blade'){if(m%3!==0)ev({beat:b,side:'e',label:'斩',dmg:cut});return}
+    if(m===0){if(v==='shield')ev({beat:b,side:'e',kind:'j',label:'重劈',dmg:28,locked:true})}
+    else if(m===4||m===10)ev({beat:b,side:'e',label:'盾',dmg:0,na:true,sh:true});
+    else if(m%3!==0)ev({beat:b,side:'e',label:'斩',dmg:cut,locked:v==='chain'})},
   mod:(x,o)=>{if(o.beat&&at(o.beat,'e').some(e=>e.sh)&&o.src!=='poison'&&o.src!=='true')return 0;return armored(x)},modNote:'重甲 · 减半',modShort:'重甲',
   take(x,o,raw){if(o.beat&&at(o.beat,'e').some(e=>e.sh)&&o.src!=='poison'&&o.src!=='true'){const r=Math.floor(raw/2);flt('enemy','盾反！','info');if(r>0){log(`盾反：骑士把 ${r} 点伤害弹了回来。`);dealHero(r,[],{thorn:true})}return 0}return x},
   onDealt(){if(S.E.phase===1&&S.ehp*2<=S.emax&&S.ehp>0){S.E.phase=2;foeE(e=>e.label==='斩').forEach(e=>e.dmg=twD(13));log('骑士扔掉了披风，第二阶段·怒斩！斩击变成 13 点。');flt('enemy','怒斩！','info');banner('怒斩','PHASE II · 第二阶段',true)}},
-  status:()=>'<span class="tag">重甲</span>'+(S.E.phase===2?'<span class="tag p2">怒斩</span>':''),
+  status:()=>`<span class="tag">${vow('knight').n}</span><span class="tag">重甲</span>`+(S.E.phase===2?'<span class="tag p2">怒斩</span>':''),
   rage:()=>S.E.phase===2,
   mood:()=>S.E.phase===2?'rage':foeE(e=>e.label==='重劈'&&e.beat<S.beat+3).length?'judge':'calm'},
 
  {key:'king',floor:'塔顶',name:'永夜魔王',lane:'魔王',hp:320,
  boss:true,
-  rules:['<b>齿轮护甲</b>：全程单拍低于 10 的伤害减半。','<b>一·倒转钟面</b>：刻刃每 3 拍里 2 次，每次 10 点。每 2 回合把你视野内最晚的一次攻击标成「逆」，逆攻击会给他回血，除非它共鸣或拼刀赢了。','<b>二·看穿</b>（≤225）：你布下的残影、盾、闪身、标记和蓄时加成被抹掉，审判每 8 拍一次（锁定）。他会看穿你的职业：<br>对战士，刻刃放慢到每 3 拍一次（10 点），他边打边蓄力，每回合蓄力 +3（上限 8），审判改为每 6 拍一次，伤害 = 25 + 3×蓄力，单次打他 15 点以上能打散 2 层蓄力；<br>对刺客，他披上反甲，每挨一下反刺 1 点（毒伤除外）；<br>对法师，刻刃变成每 2 拍 6 点，专打你的吟唱。','<b>三·永夜</b>（≤120）：视野缩到 6 拍，刻刃变成每 2 拍 14 点。15 拍后终焉钟鸣 99 点，残影无效，每次弹反推迟 1 拍。'],
+  get rules(){return ['<b>齿轮护甲</b>：全程单拍低于 10 的伤害减半。',`<b>一·${vow('king').n}</b>：${vow('king').d}`,'<b>二·看穿</b>（≤225）：你布下的残影、盾、闪身、标记和蓄时加成被抹掉，审判每 8 拍一次（锁定）。他会看穿你的职业：<br>对战士，刻刃放慢到每 3 拍一次（10 点），他边打边蓄力，每回合蓄力 +3（上限 8），审判改为每 6 拍一次，伤害 = 25 + 3×蓄力，单次打他 15 点以上能打散 2 层蓄力；<br>对刺客，他披上反甲，每挨一下反刺 1 点（毒伤除外）；<br>对法师，刻刃变成每 2 拍 6 点，专打你的吟唱。','<b>三·永夜</b>（≤120）：视野缩到 6 拍，刻刃变成每 2 拍 14 点。15 拍后终焉钟鸣 99 点，残影无效，每次弹反推迟 1 拍。']},
   reward:[],
   open:'钟针归零。永夜魔王，开战。',
   init:()=>({phase:1,jNext:0,charge:0}),
@@ -481,7 +485,8 @@ const FOES=[
     if(S.E.phase===3){if(b%2===1)ev({beat:b,side:'e',label:'刻',dmg:14});return}
     if(S.E.phase===2&&k==='warrior'){if(b%3===0)ev({beat:b,side:'e',label:'刻',dmg:10});return}
     if(S.E.phase===2&&k==='mage'){if(b%2===1)ev({beat:b,side:'e',label:'刻',dmg:6});return}
-    if(b%3!==0)ev({beat:b,side:'e',label:'刻',dmg:10})},
+    if(b%3!==0)ev({beat:b,side:'e',label:'刻',dmg:10});
+    if(S.E.phase===1&&vowOf('king')==='echo'&&b%6===1)ev({beat:b,side:'e',label:'回声',dmg:6})},
   fill(h){if(S.E.phase!==2)return;while(S.E.jNext<=h){ev({beat:S.E.jNext,side:'e',kind:'j',label:'审判',dmg:twD(this.jDmg()),locked:true});S.E.jNext+=S.run.cls==='warrior'?6:8}},
   take(x,o){if(S.E.phase===2&&S.run.cls==='rogue'&&x>0&&o.src!=='poison'){dealHero(1,[],{thorn:true});log('反甲刺了你 1 点。')}return x},
   turnEnd(){if(S.E.phase===2&&S.run.cls==='warrior'&&S.E.charge<8){S.E.charge=Math.min(8,S.E.charge+3);this.retune();log(`魔王蓄力到 ${S.E.charge} 层，审判升到 ${this.jDmg()} 点。`);flt('enemy','蓄力','info')}},
@@ -507,16 +512,31 @@ const FOES=[
       log('永夜降临：视野缩短，刻刃加速。终焉钟鸣在 15 拍后落下！');banner('永夜','PHASE III · 终焉倒数',true);
     }
   },
-  turnStart(){
-    if(S.E.phase===1&&S.turn%2===1){
+  turnStart(first){
+    if(S.E.phase===1&&vowOf('king')==='theft'&&!first&&S.turn%2===1){S.sand--;log('窃时：魔王拨走了你这回合的 1 粒时之砂。');flt('hero','窃时','info')}
+    if(S.E.phase===1&&vowOf('king')==='reverse'&&S.turn%2===1){
       const hs=S.events.filter(e=>e.side==='h'&&!e.rev&&e.beat>=S.beat&&e.beat<S.beat+W()).sort((a,b)=>b.beat-a.beat);
       if(hs[0]){hs[0].rev=true;log(`逆针：你第 ${roman(hs[0].beat)} 拍的攻击被倒转了，单独命中会给魔王回血。`);flt('enemy','逆针','info')}
     }
   },
-  status(){const f=foeE(e=>e.fin)[0];return `<span class="tag">齿轮护甲</span><span class="tag p2">${['','倒转钟面','看穿','永夜'][S.E.phase]}</span>`+(S.E.phase===2?`<span class="tag mr">${{warrior:`蓄力 ${S.E.charge}/8`,rogue:'反甲 · 每击反刺 1',mage:'刻刃每 2 拍'}[S.run.cls]}</span>`:'')+(f?`<span class="tag p2">终焉 ${f.beat-S.beat+1} 拍</span>`:'')},
+  status(){const f=foeE(e=>e.fin)[0];return `<span class="tag">齿轮护甲</span><span class="tag p2">${['',vow('king').n,'看穿','永夜'][S.E.phase]}</span>`+(S.E.phase===2?`<span class="tag mr">${{warrior:`蓄力 ${S.E.charge}/8`,rogue:'反甲 · 每击反刺 1',mage:'刻刃每 2 拍'}[S.run.cls]}</span>`:'')+(f?`<span class="tag p2">终焉 ${f.beat-S.beat+1} 拍</span>`:'')},
   rage:()=>S.E.phase===3}
 ];
 const FOE=Object.fromEntries(FOES.map(f=>[f.key,f]));
+/* ---------- Vows: the knight and the Demon King each swear one of three vows per climb (run.vow), told on the road ahead ---------- */
+const VOWS={
+  knight:{
+    shield:{n:'盾誓',d:'举盾、重劈，以守代攻。',rules:['<b>盾反</b>：灰色「盾」的那一拍，你打过去的伤害一半弹回你身上，骑士不受伤。盾可以被「迟滞」「错位」挪开。','<b>斩击</b>：除了举盾的拍，每 3 拍里斩 2 次，每次 10 点。','<b>重劈</b>：每 12 拍一次 28 点，被时间锁定。','<b>怒斩</b>：血量过半后斩击变成 13 点。']},
+    blade:{n:'剑誓',d:'扔掉盾牌，只用剑。',rules:['<b>斩击</b>：每 3 拍里斩 2 次，每次 10 点，没有盾也没有重劈。','<b>怒斩</b>：血量过半后斩击变成 13 点。']},
+    chain:{n:'锁誓',d:'每一剑都钉死在时间上。',rules:['<b>盾反</b>：灰色「盾」的那一拍，你打过去的伤害一半弹回你身上，骑士不受伤。盾可以被「迟滞」「错位」挪开。','<b>锁斩</b>：除了举盾的拍，每 3 拍里斩 2 次，每次 10 点，每一斩都被时间锁定，挪不动；没有重劈。','<b>怒斩</b>：血量过半后斩击变成 13 点。']}},
+  king:{
+    reverse:{n:'倒转钟面',d:'刻刃每 3 拍里 2 次，每次 10 点。每 2 回合把你视野内最晚的一次攻击标成「逆」，逆攻击会给他回血，除非它共鸣或拼刀赢了。'},
+    theft:{n:'窃时',d:'刻刃每 3 拍里 2 次，每次 10 点。每 2 回合偷走你那一回合的 1 粒时之砂。'},
+    echo:{n:'回响钟',d:'刻刃每 3 拍里 2 次，每次 10 点；每 6 拍里第一刀的同一拍再响一记 6 点的回声。'}}
+};
+const vowOf=k=>S?.run?.vow?.[k]||Object.keys(VOWS[k])[0];
+const vow=k=>VOWS[k][vowOf(k)];
+const rollVows=()=>Object.fromEntries(Object.keys(VOWS).map(k=>[k,shuffle(Object.keys(VOWS[k]))[0]]));
 /* ---------- A fight is never the same twice: the foe's rhythm and its twist are drawn when the fight starts ---------- */
 // S.ph: the foe runs its pattern that many beats ahead, so it meets your own attacks on a different rhythm each fight
 function foeBeat(F,b){const n=S.events.length;F.beat.call(F,b+S.ph);

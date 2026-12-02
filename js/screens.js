@@ -204,6 +204,7 @@ function pack(run){
   return `<aside class="pack pp"><h4 class="sh sm">行囊</h4>
     <div class="hpbar" title="生命"><span style="width:${Math.round(100*run.hp/run.maxhp)}%"></span><b>${SVG.HEART}${run.hp} / ${run.maxhp}</b></div>
     <div class="purse"><i>${SVG.KNOT}</i><b>${run.gold}</b><small>金线</small></div>
+    <p class="dk ahead">${run.stage<=5?`第 VI 层 黑铁骑士 · <b>${VOWS.knight[run.vow?.knight||'shield'].n}</b><br>`:''}塔顶 永夜魔王 · <b>${VOWS.king[run.vow?.king||'reverse'].n}</b></p>
     <p class="dk">牌组 <b>${run.deck.length}</b> 张${st?` · 绣过 <b>${st}</b>`:''}${tg?` · 乱线 <b>${tg}</b>`:''}</p>
     ${run.knots.length?`<ul class="knotlist">${run.knots.map(k=>`<li><i>${SVG.KNOT}</i><b>${KNOTS[k].n}</b><span>${KNOTS[k].d}</span></li>`).join('')}</ul>`:'<p class="none">还没有线结</p>'}
     ${run.woven.length?`<ul class="knotlist">${run.woven.map(k=>`<li><i class="wvi" style="background-image:url(img/weaves/${k}.png)"></i><b>${WEAVES[k].n}</b><span>${WEAVES[k].d}</span></li>`).join('')}</ul>`:''}</aside>`;

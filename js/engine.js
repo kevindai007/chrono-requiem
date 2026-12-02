@@ -4,7 +4,7 @@ let S;
 function newRun(stage,cls,key){
   const C=CLASSES[cls];
   const a=ASC.v,hp=Math.round((C.hp+5*stage)*(a>=9?.9:1));
-  const run={stage,cls,casual:CASUAL.v,asc:a,maxhp:hp,deck:GENERAL.concat(C.deck,a>=5?['tangle']:[]),foes:rollFoes(),gold:0,road:[],sewn:0,cut:0,knots:[],woven:[],tales:[],log:[]};run.hp=run.maxhp;
+  const run={stage,cls,casual:CASUAL.v,asc:a,vow:rollVows(),maxhp:hp,deck:GENERAL.concat(C.deck,a>=5?['tangle']:[]),foes:rollFoes(),gold:0,road:[],sewn:0,cut:0,knots:[],woven:[],tales:[],log:[]};run.hp=run.maxhp;
   if(key)run.foes[stage]=key;
   startFight(run);
 }
@@ -40,7 +40,7 @@ const loot=()=>Math.round((18+3*S.stage+Math.floor((S.best?.d||0)/10)+2*(S.parri
 // run.road holds the steps still to walk before the next fight. A step is a THREADS key, or 'fork': FORK_N different threads
 // drawn by weight from those whose ok(run) passes, and you walk the one you pick. A thread's go(run,done) runs its screen and
 // calls done() to walk on; it may push more steps onto run.road first (an event chain, a detour), and nothing knows where a step sits
-const ROAD=[['fork'],['fork'],['fork'],['fork'],['fork','fork'],['fork']];
+const ROAD=[['fork','fork'],['fork','fork'],['fork','fork'],['fork','fork'],['fork','fork'],['fork','fork']];
 const FORK_N=2;
 // to: the strand's button; tg: the ribbon on its picture; peek(run): what the strand promises, under its name on the fork
 const THREADS={
