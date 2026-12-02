@@ -37,13 +37,16 @@ function renderTop(){
   ub.innerHTML=SVG.REDO+(UNDO.length||!UNDO_LOCK?'撤回上一张':'已看到新牌');
   ub.title=UNDO.length?`撤回刚打出的牌（本回合还能撤回 ${UNDO.length} 张）`:UNDO_LOCK?'这回合抽过牌或看得更远了，之前的出牌不能再撤回':'本回合还没有出牌';
   $('piles').textContent=`牌库 ${S.deck.length} · 弃牌 ${S.discard.length}`;
+  $('resetBtn').hidden=!S.run.casual;
+  $('spools').innerHTML=(S.run.spools||[]).map((k,i)=>`<button class="spool" data-i="${i}" style="--c:${SPOOLS[k].c}" title="${SPOOLS[k].n}：${SPOOLS[k].d}（不花时之砂）" aria-label="${SPOOLS[k].n}" ${S.busy||S.over?'disabled':''}>${SVG.KNOT}</button>`).join('');
+  document.querySelectorAll('#spools .spool').forEach(b=>b.onclick=()=>useSpool(+b.dataset.i));
   $('latest').innerHTML=S.log[0]?`<span class="t">${roman(S.log[0].t)}</span>${S.log[0].msg}`:'';
   $('log').innerHTML=S.log.map(l=>`<p><span class="t">${roman(l.t)}</span>${l.msg}</p>`).join('');
 }
 const archName=a=>Object.values(CLASSES).map(K=>K.arch[a]).find(Boolean);
 // one card face, shared by the hand and the reward screen; opt.i is its hand index, opt.off disables it
-function cardHtml(k,opt={}){const C=CARDS[k];const rg=C.r&&!C.c;const ex=C.cast?`<span class="cx" style="color:var(--indigo)">吟唱 ${C.cast} 拍 · ${C.el}</span>`:'';return `<button class="card ${opt.cls||''} ${rg?'rg':''} ${C.ks?'ks':''} ${C.st?'st':''}" ${opt.attr||''} data-t="${C.t}" ${opt.off?'disabled':''}>
-    <span class="fr"><span class="art">${C.glyph?`<i class="gl">${SVG[C.glyph]}</i>`:`<i style="background-image:url(img/cards/${C.base||k}.jpg)"></i>`}${C.st?`<span class="stl">${STITCH[C.st].n} · ${STITCH[C.st].sd}</span>`:''}</span><span class="txt"><span class="cn">${C.n}</span><span class="ct">${C.a?archName(C.a):C.t==='诅咒'?'诅咒':'通用'}</span><span class="cd">${C.d}</span>${ex}${C.ks?'<span class="ks">基石</span>':C.x?'<span class="cx">消耗 · 用后移出牌组</span>':''}</span></span><span class="cost"><span>${rg?(C.ra?'全':C.r):opt.cost??C.c}</span>${rg?'<small>怒气</small>':''}</span></button>`}
+function cardHtml(k,opt={}){const C=CARDS[k];const rr=C.rr?'<span class="rr">稀有</span>':'';const rg=C.r&&!C.c;const ex=C.cast?`<span class="cx" style="color:var(--indigo)">吟唱 ${C.cast} 拍 · ${C.el}</span>`:'';return `<button class="card ${opt.cls||''} ${rg?'rg':''} ${C.ks?'ks':''} ${C.rr?'rare':''} ${C.st?'st':''}" ${opt.attr||''} data-t="${C.t}" ${opt.off?'disabled':''}>
+    <span class="fr"><span class="art">${C.glyph?`<i class="gl">${SVG[C.glyph]}</i>`:`<i style="background-image:url(img/cards/${C.base||k}.jpg)"></i>`}${C.st?`<span class="stl">${STITCH[C.st].n} · ${STITCH[C.st].sd}</span>`:''}</span><span class="txt"><span class="cn">${C.n}</span><span class="ct">${C.a?archName(C.a):C.t==='诅咒'?'诅咒':'通用'}${rr}</span><span class="cd">${C.d}</span>${ex}${C.ks?'<span class="ks">基石</span>':C.x?'<span class="cx">消耗 · 用后移出牌组</span>':''}</span></span><span class="cost"><span>${rg?(C.ra?'全':C.r):opt.cost??C.c}</span>${rg?'<small>怒气</small>':''}</span></button>`}
 function renderHand(){
   $('hand').classList.toggle('empty',!S.hand.length);
   $('hand').innerHTML=S.hand.map((k,i)=>{const C=CARDS[k];return cardHtml(k,{cost:costOf(C),cls:S.pending===i?'sel':'',attr:`data-i="${i}"`,off:costOf(C)>S.sand||(C.r&&S.rage<C.r)||S.busy||S.over})}).join('');

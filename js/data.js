@@ -1,5 +1,10 @@
 /* Rules data and shared helpers: cards, classes, stitches, knots, woven foes, fates, SVG glyphs, the foes and the tower.
    Loaded first; every later script reads these globals. */
+// the game's own dice: Math.random, or while RNG.s holds a seed, a mulberry32 stream, so 今日织线 sets every player out on the
+// same climb. Only rules draw from it; animations keep Math.random, and sim() puts the stream back after a preview
+const RNG={s:null};
+const R=()=>{if(RNG.s===null)return Math.random();let t=RNG.s=(RNG.s+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296};
+// rr: a rare class card, offered less often early and more often higher up (rareOdds)
 const CARDS={
   swift:{n:'迅步',c:1,t:'挪移',d:'选择你的一次攻击，提前 1 拍。',tg:'h'},
   slow:{n:'迟滞',c:1,t:'挪移',d:'选择敌人的一个行动，延后 1 拍。',tg:'e'},
@@ -28,15 +33,15 @@ const CARDS={
   ironwall:{n:'铁壁',c:2,t:'战士',a:'wall',d:'视野内敌人最重的一次攻击伤害减半，减掉的点数立刻反击给它，怒气 +3。'},
   frenzy:{n:'狂怒',c:0,r:2,ra:1,t:'战士',a:'rage',d:'消耗全部怒气，立刻造成 怒气×4 点伤害。'},
   riposte:{n:'反击架势',c:1,t:'战士',a:'wall',d:'本回合你的盾每挡下 1 点伤害，立刻反击 2 点。'},
-  towershield:{n:'塔盾',c:2,t:'战士',a:'wall',d:'在一拍竖起塔盾。该拍敌人的每次攻击 −12，每挡下 1 点得 1 怒气。',tg:'any'},
+  towershield:{n:'塔盾',rr:1,c:2,t:'战士',a:'wall',d:'在一拍竖起塔盾。该拍敌人的每次攻击 −12，每挡下 1 点得 1 怒气。',tg:'any'},
   lure:{n:'引战',c:1,t:'战士',a:'wall',d:'在本回合起 4 拍内选一拍，这 4 拍内敌人未锁定的攻击全部挪到那里。',tg:'b4'},
-  wrath:{n:'狂暴之心',c:1,t:'战士',a:'rage',d:'本场战斗怒气上限变为 25。',x:1},
-  skybreaker:{n:'天崩',c:0,r:8,t:'战士',a:'rage',d:'在一拍放下一次 38 点重击。重击不能被挪动。',tg:'any'},
+  wrath:{n:'狂暴之心',rr:1,c:1,t:'战士',a:'rage',d:'本场战斗怒气上限变为 25。',x:1},
+  skybreaker:{n:'天崩',rr:1,c:0,r:8,t:'战士',a:'rage',d:'在一拍放下一次 38 点重击。重击不能被挪动。',tg:'any'},
   whet:{n:'磨刃',c:1,t:'战士',a:'rage',d:'获得 4 怒气，抽 1 张牌。'},
-  bloodlust:{n:'血怒',c:1,t:'战士',a:'blood',d:'本场战斗，你的每次攻击 +2；生命低于 70% 时改为 +6。',x:1},
+  bloodlust:{n:'血怒',rr:1,c:1,t:'战士',a:'blood',d:'本场战斗，你的每次攻击 +2；生命低于 70% 时改为 +6。',x:1},
   gamble:{n:'搏命',c:0,t:'战士',a:'blood',d:'失去 6 点生命（不会致死），获得 6 怒气，抽 1 张牌。'},
   drain:{n:'饮血',c:1,t:'战士',a:'blood',d:'本回合你每次弹反，回复造成伤害的一半。'},
-  undying:{n:'不屈',c:2,t:'战士',a:'blood',d:'本场战斗第一次受到致命伤时，保留 1 点生命并回复 15 点。',x:1},
+  undying:{n:'不屈',rr:1,c:2,t:'战士',a:'blood',d:'本场战斗第一次受到致命伤时，保留 1 点生命并回复 15 点。',x:1},
   // ks: a keystone changes one rule for the rest of the fight; rewards offer at most one, and only from the third pick on
   steadfast:{n:'不动如山',c:2,t:'战士',a:'wall',ks:1,x:1,d:'本场战斗，你的盾每挡下一次攻击，你的下一次攻击加上挡下的点数。'},
   breaker:{n:'破军',c:1,t:'战士',a:'rage',ks:1,x:1,d:'本场战斗，重击砸掉同一拍未锁定的敌人攻击，每砸一次 +2 怒气。'},
@@ -51,16 +56,16 @@ const CARDS={
   smoke:{n:'烟幕',c:2,t:'刺客',a:'venom',d:'本回合 3 拍内，敌人每次攻击的伤害减半，敌人 +2 层毒。'},
   boomerang:{n:'回旋刃',c:1,t:'刺客',a:'mark',d:'在一拍放一次 5 点攻击，2 拍后再命中一次。',tg:'any'},
   mark:{n:'标记',c:1,t:'刺客',a:'mark',d:'标记一拍，那一拍你的伤害翻倍。',tg:'any'},
-  assassinate:{n:'暗杀',c:2,t:'刺客',a:'mark',d:'敌人生命低于 35% 时直接击杀（魔王改为 40 点伤害）。',x:1},
-  momentum:{n:'余势',c:1,t:'刺客',a:'combo',d:'本场战斗连击上限变为 12，连击中断时只掉一半。',x:1},
-  vanish:{n:'影遁',c:2,t:'刺客',a:'combo',d:'本回合 3 拍你全部闪身。'},
+  assassinate:{n:'暗杀',rr:1,c:2,t:'刺客',a:'mark',d:'敌人生命低于 35% 时直接击杀（魔王改为 40 点伤害）。',x:1},
+  momentum:{n:'余势',rr:1,c:1,t:'刺客',a:'combo',d:'本场战斗连击上限变为 12，连击中断时只掉一半。',x:1},
+  vanish:{n:'影遁',rr:1,c:2,t:'刺客',a:'combo',d:'本回合 3 拍你全部闪身。'},
   flurry:{n:'乱刃',c:1,t:'刺客',a:'combo',d:'本回合 3 拍，每拍多一次 2 点攻击（与普攻共鸣）。'},
   ready:{n:'蓄势',c:0,t:'刺客',a:'combo',d:'连击 +2。'},
   venomblade:{n:'毒刃',c:1,t:'刺客',a:'venom',d:'本回合你的攻击每命中一次，敌人 +3 层毒。'},
   corrode:{n:'蚀骨',c:1,t:'刺客',a:'venom',d:'敌人的毒层数翻倍。'},
-  detonate:{n:'毒爆',c:2,t:'刺客',a:'venom',d:'立刻造成 毒层×3 点伤害，毒层不减。'},
+  detonate:{n:'毒爆',rr:1,c:2,t:'刺客',a:'venom',d:'立刻造成 毒层×3 点伤害，毒层不减。'},
   converge:{n:'聚刃',c:1,t:'刺客',a:'mark',d:'选一个标记过的拍，本回合起 4 拍内你的攻击全部挪到那里。',tg:'any'},
-  expose:{n:'破绽',c:2,t:'刺客',a:'mark',d:'标记一拍，那一拍你的伤害 ×3。',tg:'any'},
+  expose:{n:'破绽',rr:1,c:2,t:'刺客',a:'mark',d:'标记一拍，那一拍你的伤害 ×3。',tg:'any'},
   clone:{n:'分影',c:1,t:'刺客',a:'mark',d:'在一拍插入两次 4 点攻击（自带共鸣）。',tg:'any'},
   shift:{n:'换影',c:1,t:'刺客',a:'combo',d:'选敌人的一次攻击，挪到它后面最近的另一次敌人攻击的拍上。',tg:'e'},
   zanshin:{n:'残心',c:1,t:'刺客',a:'combo',ks:1,x:1,d:'本场战斗，你每闪开一次攻击，连击 +1，并反刺 3 点。'},
@@ -71,21 +76,21 @@ const CARDS={
   fireball:{n:'火球',c:1,t:'法师',a:'chain',cast:2,el:'火',dmg:16,d:'吟唱 2 拍，造成 16 点火焰伤害。',tg:'cast'},
   icelance:{n:'寒冰枪',c:1,t:'法师',a:'ice',cast:1,el:'冰',dmg:9,frz:1,d:'吟唱 1 拍，9 点冰伤，敌人下一次攻击延后 1 拍。',tg:'cast'},
   chain:{n:'雷暴',c:2,t:'法师',a:'grand',cast:3,el:'雷',dmg:12,hits:3,d:'吟唱 3 拍，连续 3 次 12 点雷伤。',tg:'cast'},
-  meteor:{n:'流星',c:3,t:'法师',a:'grand',cast:5,el:'火',dmg:60,d:'吟唱 5 拍，60 点火焰伤害。',tg:'cast'},
+  meteor:{n:'流星',rr:1,c:3,t:'法师',a:'grand',cast:5,el:'火',dmg:60,d:'吟唱 5 拍，60 点火焰伤害。',tg:'cast'},
   barrier:{n:'法力屏障',c:1,t:'法师',a:'grand',d:'本回合内，你的吟唱第一次被打中时不会中断。'},
   quick:{n:'瞬发',c:0,t:'法师',a:'chain',d:'选织机上你的一发法术，释放提前 2 拍（吟唱最少 1 拍）。',tg:'sp'},
   meditate:{n:'冥想',c:0,t:'法师',a:'grand',d:'下回合 +1 时之砂，抽 1 张牌。'},
   frostarmor:{n:'冰甲',c:1,t:'法师',a:'ice',d:'本回合你受到的每次伤害 −3。'},
   spark:{n:'电火花',c:0,t:'法师',a:'chain',cast:1,el:'雷',dmg:4,d:'吟唱 1 拍，4 点雷伤。',tg:'cast'},
   ember:{n:'余烬',c:0,t:'法师',a:'chain',cast:1,el:'火',dmg:4,d:'吟唱 1 拍，4 点火焰伤害。',tg:'cast'},
-  prism:{n:'棱镜',c:1,t:'法师',a:'chain',d:'本回合隔 2 拍的法术也能反应，连锁每层再 +4。'},
-  trinity:{n:'三相咒',c:2,t:'法师',a:'chain',cast:3,el:'火',dmg:6,tri:1,d:'吟唱 3 拍，这 3 拍依次释放火、冰、雷，各 6 点（自带两次反应）。',tg:'cast'},
+  prism:{n:'棱镜',rr:1,c:1,t:'法师',a:'chain',d:'本回合隔 2 拍的法术也能反应，连锁每层再 +4。'},
+  trinity:{n:'三相咒',rr:1,c:2,t:'法师',a:'chain',cast:3,el:'火',dmg:6,tri:1,d:'吟唱 3 拍，这 3 拍依次释放火、冰、雷，各 6 点（自带两次反应）。',tg:'cast'},
   overcharge:{n:'超载',c:1,t:'法师',a:'grand',d:'选织机上你的一发法术，释放延后 2 拍，伤害翻倍。',tg:'sp'},
   manaflow:{n:'法力回流',c:0,t:'法师',a:'grand',d:'本回合吟唱被打断时，下回合返还它的时之砂。'},
-  aria:{n:'时之咏叹',c:2,t:'法师',a:'grand',cast:4,el:'雷',dmg:40,d:'吟唱 4 拍，40 点雷伤。',tg:'cast'},
+  aria:{n:'时之咏叹',rr:1,c:2,t:'法师',a:'grand',cast:4,el:'雷',dmg:40,d:'吟唱 4 拍，40 点雷伤。',tg:'cast'},
   glacier:{n:'冰川',c:2,t:'法师',a:'ice',cast:2,el:'冰',dmg:10,frz:2,d:'吟唱 2 拍，10 点冰伤，敌人接下来两次攻击各延后 1 拍。',tg:'cast'},
   nova:{n:'霜冻新星',c:1,t:'法师',a:'ice',d:'霜冻 +2。'},
-  rime:{n:'寒霜印记',c:1,t:'法师',a:'ice',d:'本场战斗中，敌人的行动每被你推迟一次，受到 4 点冰伤。',x:1},
+  rime:{n:'寒霜印记',rr:1,c:1,t:'法师',a:'ice',d:'本场战斗中，敌人的行动每被你推迟一次，受到 4 点冰伤。',x:1},
   tide:{n:'元素潮汐',c:1,t:'法师',a:'chain',ks:1,x:1,d:'本场战斗，每次元素反应让下回合 +1 沙（每回合最多 +3）。'},
   linger:{n:'余韵',c:2,t:'法师',a:'grand',ks:1,x:1,d:'本场战斗，吟唱 4 拍以上的法术释放后，下一拍再响一次，伤害减半。'},
   zero:{n:'绝对零度',c:2,t:'法师',a:'ice',ks:1,x:1,d:'本场战斗，被冻碎的攻击以 ×2 伤害反噬敌人，并算一次冰法术。'},
@@ -153,7 +158,7 @@ const stitchesFor=(k,offer=Object.keys(STITCH))=>CARDS[k].st||CARDS[k].t==='诅�
 // a visit's stitches: STITCH_OFFER drawn at random among those some card in the deck can take
 const rollStitches=run=>shuffle(Object.keys(STITCH).filter(s=>run.deck.some(k=>stitchesFor(k,[s]).length))).slice(0,STITCH_OFFER);
 // a stitched copy of k with a random stitch it can take, or k itself
-const stitchRandom=k=>{const xs=stitchesFor(k);if(!xs.length)return k;const id=k+'+'+xs[Math.floor(Math.random()*xs.length)];card(id);return id};
+const stitchRandom=k=>{const xs=stitchesFor(k);if(!xs.length)return k;const id=k+'+'+xs[Math.floor(R()*xs.length)];card(id);return id};
 
 /* ---------- Knots: passives that last the whole run, each bending one small rule ---------- */
 // cls: only offered to that class. The hooks read hasK(key) where the rule lives
@@ -175,6 +180,21 @@ const KNOTS={
   mute:{n:'静音织物',cls:'mage',d:'每场战斗第一次吟唱被打中时不会中断。'}
 };
 const hasK=k=>!!S.run.knots?.includes(k);
+
+/* ---------- 线团: one-use items carried between fights, SPOOL_MAX at most (run.spools); using one costs no sand ---------- */
+// go() returns false when there is nothing for it to do, and the spool is kept
+const SPOOLS={
+  red:{n:'红线团',c:'#b4574a',d:'回复 15 点生命。',go(){if(S.hp>=S.maxhp)return false;const h=Math.min(15,S.maxhp-S.hp);S.hp+=h;flt('hero','+'+h,'heal');log(`红线团：回复 ${h} 点生命。`)}},
+  gold:{n:'金线团',c:'#cfa95f',d:'本回合 +2 时之砂。',go(){S.sand+=2;log('金线团：本回合 +2 时之砂。')}},
+  blue:{n:'蓝线团',c:'#5f8296',d:'敌人最近一次没锁定的攻击延后 2 拍。',go(){const e=foeE(e=>!e.locked&&!e.na&&e.beat>cur()).sort((x,y)=>x.beat-y.beat)[0];if(!e)return false;
+    e.beat+=2;log(`蓝线团：${FL().lane}的${e.label}延后到第 ${roman(e.beat)} 拍。`);delayed('card')}},
+  white:{n:'白线团',c:'#e8d9b9',d:'抽 2 张牌。',go(){draw(2);log('白线团：抽 2 张牌。')}},
+  black:{n:'剪线团',c:'#2a241c',d:'立刻对敌人造成 10 点伤害，无视护甲。',go(){dealEnemy(10,'剪线团',{src:'true'})}}
+};
+const SPOOL_MAX=3;
+const SPOOL_ODDS=.35;
+const rollSpool=()=>shuffle(Object.keys(SPOOLS))[0];
+const spoolRoom=run=>(run.spools?.length||0)<SPOOL_MAX;
 
 /* ---------- Woven foes: beat a foe and, instead of a card, weave one of its traits into the loom (three at most) ---------- */
 // each becomes a damask motif in the loom's ground cloth; wvFx lights the motif on the beat where its trait just fired
@@ -562,7 +582,7 @@ const twD=d=>Math.max(1,d+(S.tw&&TWISTS[S.tw].dd||0)+(asc(1)?1:0)+(asc(8)&&(FL()
 /* Tapestry art (tools/art/tapestry_art_brief.md): img/foes/<key>.jpg is the right half of the arena frieze (2:1), img/foes/<key>_p.jpg the briefing hunt scene */
 FOES.forEach(f=>{f.img=`img/foes/${f.key}.jpg`;f.portrait=`img/foes/${f.key}_p.jpg`});
 const TOWER=[['wolf','bat','skeleton'],['beetle','spider','gargoyle'],['slime','mirror','puppet'],['treant','ogre','banshee'],['shaman','thief','golem'],['knight'],['king']];
-const rollFoes=()=>TOWER.map(p=>p[Math.floor(Math.random()*p.length)]);
+const rollFoes=()=>TOWER.map(p=>p[Math.floor(R()*p.length)]);
 const FL=()=>FOE[S.foeKey||S.run.foes[S.stage]];
 // between floors: max HP +5, and only a quarter of it comes back; the rest is for the spinning wheel and the weavery to mend
 const FLOOR_HEAL=.25;

@@ -58,8 +58,19 @@ function updatePick(){
   $('pkCrest').innerHTML=crest(pickSel,P.col);
   $('pkWho').innerHTML=`<b>${C.n}</b><span>${P.la}</span>`;
   $('pkPitch').textContent=C.pitch;
-  if(ASC.pick!==pickSel){ASC.pick=pickSel;ASC.v=ascOpen(pickSel)}updateAsc();
+  if(ASC.pick!==pickSel){ASC.pick=pickSel;ASC.v=ascOpen(pickSel)}updateAsc();updateDaily();
 }
+// the draw and discard piles mid-fight; the draw pile is listed sorted, so it tells what is left and not what comes next
+function showPiles(){
+  if(S.busy)return;const sorted=a=>a.slice().sort((x,y)=>CARDS[x].n.localeCompare(CARDS[y].n,'zh'));
+  openScr('piles',MAST(`<span class="page">${SVG.FLEUR}牌堆${SVG.FLEUR}</span>`),`<div class="body">
+    <section class="pp"><h4 class="sh sm">牌库 · ${S.deck.length} 张</h4><p class="lead">还没抽到的牌（不按顺序）</p>${S.deck.length?foldOf(sorted(S.deck)):'<p class="lead">空了：下次抽牌时弃牌堆洗回牌库</p>'}</section>
+    <section class="pp"><h4 class="sh sm">弃牌堆 · ${S.discard.length} 张</h4>${S.discard.length?foldOf(sorted(S.discard)):'<p class="lead">还是空的</p>'}</section>
+    ${(S.run.spools||[]).length?`<section class="pp"><h4 class="sh sm">线团 · ${S.run.spools.length}/${SPOOL_MAX}</h4><ul class="knotlist">${S.run.spools.map(k=>`<li><i style="color:${SPOOLS[k].c}">${SVG.KNOT}</i><b>${SPOOLS[k].n}</b><span>${SPOOLS[k].d}</span></li>`).join('')}</ul></section>`:''}
+    <div class="acts end"><button class="btn go" id="pilesBack">${SVG.SHUTTLE}回到战斗</button></div></div>`,'pilesBack',true);
+  $('scr').scrollTop=0;$('pilesBack').onclick=closePanel;SFX('page');
+}
+$('piles').onclick=showPiles;
 function showClassPick(first){
   closePanel();
   pickSel=(first!==true&&S&&S.run&&S.run.cls)||'warrior';
@@ -71,8 +82,15 @@ function showClassPick(first){
   const f=document.querySelector('.pk-row.on');if(f)f.focus({preventScroll:true});
 }
 // a run sets out with one knot of three drawn at random, so no two climbs start the same; the first fight is laid out again with it
-$('pkGo').onclick=()=>{$('pick').hidden=true;SAVE.on=true;newRun(0,pickSel);render();
+$('pkGo').onclick=()=>{$('pick').hidden=true;SAVE.on=true;RNG.s=null;newRun(0,pickSel);render();
   showKnotPick(S.run,()=>{startFight(S.run);render();showRules(true)},'出发前，老织娘塞给你三枚线结：挑一枚带上')};
+// 今日织线: today's date and the class seed the climb, so everyone taking that class today starts on the same road;
+// it is never casual and always at 天命 0, and its record is today's alone
+$('pkDaily').onclick=()=>{const was={c:CASUAL.v,a:ASC.v},d=today();$('pick').hidden=true;SAVE.on=true;
+  CASUAL.v=false;ASC.v=0;RNG.s=seedOf(d+pickSel);newRun(0,pickSel);S.run.daily=d;CASUAL.v=was.c;ASC.v=was.a;render();
+  showKnotPick(S.run,()=>{startFight(S.run);render();showRules(true)},'今日织线：老织娘今天给每个人的都是这三枚线结')};
+function updateDaily(){let all={};try{all=JSON.parse(localStorage.getItem('cr-daily'))||{}}catch(e){}const d=today(),b=all.date===d&&all[pickSel];
+  $('pkDaily').querySelector('small').textContent=`${+d.slice(5,7)} 月 ${+d.slice(8)} 日 · 同一天同一条路${b?` · 今天${b.turns?`登顶 ${b.turns} 回合`:`到第 ${ROM[b.floor]} 层`}`:''}`}
 $('pkBack').onclick=()=>{$('pick').hidden=true;if(S.over)showEnd()};
 
 /* Briefing: the hunt tapestry, the foe's pattern with its first three beats, your class, the tower */
@@ -110,23 +128,25 @@ function logFight(){
 }
 // the best climb per class, kept in this browser: the highest floor reached, and the fewest turns to the summit
 function bestRecord(run,top){
-  const key=run.cls+(run.asc?'@'+run.asc:'');
-  let all={};if(run.casual){try{all=JSON.parse(localStorage.getItem('cr-best'))||{}}catch(e){}return {was:all[key]||{floor:0},better:false,turns:run.log.reduce((a,x)=>a+x.turns,0),casual:true}}
-  try{all=JSON.parse(localStorage.getItem('cr-best'))||{}}catch(e){}
-  const was=all[key]||{floor:0},turns=run.log.reduce((a,x)=>a+x.turns,0),now={floor:Math.max(was.floor,run.stage+1),turns:was.turns};
-  const better=top?!was.turns||turns<was.turns:run.stage+1>was.floor;
+  // 今日织线 keeps only today's best per class (cr-daily); a casual climb is never kept
+  const daily=!!run.daily,store=daily?'cr-daily':'cr-best',key=daily?run.cls:run.cls+(run.asc?'@'+run.asc:'');
+  let all={};try{all=JSON.parse(localStorage.getItem(store))||{}}catch(e){}
+  if(daily&&all.date!==run.daily)all={date:run.daily};
+  const was=all[key]||{floor:0},turns=run.log.reduce((a,x)=>a+x.turns,0);
+  if(run.casual)return {was,better:false,turns,casual:true};
+  const now={floor:Math.max(was.floor,run.stage+1),turns:was.turns},better=top?!was.turns||turns<was.turns:run.stage+1>was.floor;
   if(top&&better)now.turns=turns;
-  try{localStorage.setItem('cr-best',JSON.stringify({...all,[key]:now}))}catch(e){}
-  return {was,better,turns,opened:top&&ascUnlock(run)};
+  try{localStorage.setItem(store,JSON.stringify({...all,[key]:now}))}catch(e){}
+  return {was,better,turns,daily,opened:top&&!daily&&ascUnlock(run)};
 }
 // the whole climb in one table: each fight, its turns, the life it cost and its best beat; then the record to beat next time
 function recapHtml(run,top){
   const L=run.log,R=S.rec??=bestRecord(run,top),sum=k=>L.reduce((a,x)=>a+x[k],0),peak=Math.max(0,...L.map(x=>x.best)),tries=L.filter(x=>!x.win).length;
   const goal=top?(R.better?`新纪录：${R.turns} 回合登顶${R.was.turns?`（原来 ${R.was.turns}）`:''}`:`这次 ${R.turns} 回合，${CLASSES[run.cls].n}的纪录是 ${R.was.turns} 回合`)
     :(R.better?`新纪录：${CLASSES[run.cls].n}走到了第 ${ROM[run.stage+1]} 层`:`${CLASSES[run.cls].n}最远走到过第 ${ROM[R.was.floor]} 层${R.was.turns?`，最快 ${R.was.turns} 回合登顶`:''}`);
-  const line=R.casual?`休闲织法，这一局不计纪录`:goal;
+  const line=R.casual?`休闲织法，这一局不计纪录`:R.daily?`今日织线 · ${goal.replace('的纪录','今天的纪录').replace('最远走到过','今天最远走到过')}`:goal;
   return `<section class="pp recap"><h4 class="sh sm">这一局</h4>
-    <p class="rsum">${run.asc?`天命 <b>${run.asc}</b> · `:''}战斗 <b>${L.length}</b> 场${tries?`（重试 ${tries} 次）`:''} · 共 <b>${sum('turns')}</b> 回合 · 弹反 <b>${sum('parries')}</b> 次 · 最高一拍 <b>${peak}</b></p>
+    <p class="rsum">${run.daily?`今日织线 <b>${run.daily}</b> · `:''}${run.asc?`天命 <b>${run.asc}</b> · `:''}战斗 <b>${L.length}</b> 场${tries?`（重试 ${tries} 次）`:''} · 共 <b>${sum('turns')}</b> 回合 · 弹反 <b>${sum('parries')}</b> 次 · 最高一拍 <b>${peak}</b></p>
     <ol class="rlog">${L.map(x=>`<li class="${x.win?'':'lost'}"><em>${ROM[x.f+1]}</em><b>${x.foe}${x.elite?'<small>乱线</small>':''}</b><span>${x.turns} 回合</span><span>−${x.lost} 生命</span><span>${x.win?`最高 ${x.best}`:'倒下'}</span></li>`).join('')}</ol>
     <p class="goal ${R.better?'new':''}">${SVG.KNOT}${line}</p>${R.opened?`<p class="goal new">${SVG.KNOT}解锁天命 ${run.asc+1}：${ASCENSION[run.asc]}</p>`:''}</section>`;
 }
@@ -134,6 +154,8 @@ function showEnd(){
   if(!$('scr').hidden&&$('scr').dataset.end===String(S.uid))return;
   logFight();
   const F=FL(),win=S.over==='win',last=S.stage===TOWER.length-1,B=S.best,cls=S.run.cls;
+  // a win now and then leaves a spool behind (a tangled foe always does); drawn once, so a reload shows the same one
+  if(win&&!last&&S.drop===undefined)S.drop=(S.foeKey||R()<SPOOL_ODDS)&&spoolRoom(S.run)?rollSpool():null;
   const bestAt=B?(B.b?`第 ${roman(B.b)} 拍`:'一张牌'):'';
   if(!win){
     openScr('lose',MAST(),`<div class="body">
@@ -160,9 +182,9 @@ function showEnd(){
     // an elite from the road: no heal and no card, its gold and a knot, then back onto the road
     const run=S.run,g=loot();
     openScr('road',pageHd('乱线解开了',run),`<div class="body"><h2 class="ttl">${F.name}倒下了</h2>
-      <div class="stats">${stat(SVG.SAND,'','回合',S.turn)}${stat(SVG.HEART,'','生命',`${S.hp} / ${S.maxhp}`)}${stat(SVG.KNOT,'ind','金线',`+${g}`)}</div>
+      <div class="stats">${stat(SVG.SAND,'','回合',S.turn)}${stat(SVG.HEART,'','生命',`${S.hp} / ${S.maxhp}`)}${stat(SVG.KNOT,'ind','金线',`+${g}`)}</div>${S.drop?`<p class="lead">它掉下一个<b>${SPOOLS[S.drop].n}</b>：${SPOOLS[S.drop].d}</p>`:''}
       <div class="acts end"><button class="btn go" id="goOn">${SVG.KNOT}挑一枚线结</button></div></div>`,'goOn');
-    $('goOn').onclick=()=>{run.hp=S.hp;run.gold+=g;payFate(run);showKnotPick(run,()=>walk(run))};
+    $('goOn').onclick=()=>{run.hp=S.hp;run.gold+=g;if(S.drop&&spoolRoom(run))run.spools.push(S.drop);payFate(run);showKnotPick(run,()=>walk(run))};
   }else{
     const N=FOE[S.run.foes[S.stage+1]],pool=S.pool??=(p=>{if(S.run.rift){const x=shuffle(CLASSES[S.run.cls].pool.filter(k=>!p.includes(k)&&!CARDS[k].ks))[0];if(x)p.unshift(x)}return p})(rewardPool(S.run,F));
     openScr('win',MAST(metaHtml()),`<div class="vban"><b>胜利</b><span>VICTORY</span></div><div class="body">
@@ -177,7 +199,7 @@ function showEnd(){
           <button class="skipcard" id="skipBtn"><span class="sk-ic">${SVG.SKIP}</span><b>直接上楼</b><i>不拿牌</i></button></div>
         <div class="journey ip">${S.run.foes.map((k,i)=>`<span class="jn ${i<=S.stage?'done':i===S.stage+1?'next':''}"><em>${ROM[i+1]}</em><i></i><span>${i<=S.stage+1?FOE[k].name:''}</span></span>`).join('')}</div>
         ${S.fate?.on?`<p class="lead fate">${fateRes()?`命运之线 · 完成：金线再 <b>+${fateGold(S.fate.k)}</b>`:`命运之线 · 没有完成：生命 <b>−${fateCost()}</b>`}</p>`:''}
-        <p class="lead"><span class="rwnote">当前牌组 ${S.run.deck.length} 张 · 金线 ${S.run.gold||0} <em>+${loot()}</em></span></p></div></div>`);
+        <p class="lead"><span class="rwnote">当前牌组 ${S.run.deck.length} 张 · 金线 ${S.run.gold||0} <em>+${loot()}</em>${S.drop?` · 拾到一个<b>${SPOOLS[S.drop].n}</b>（${SPOOLS[S.drop].d}）`:''}</span></p></div></div>`);
     const next=k=>nextFloor(k,true);
     document.querySelectorAll('.rewards .card').forEach(b=>b.onclick=()=>next(b.dataset.k));
     $('skipBtn').onclick=()=>next(null);
@@ -238,13 +260,13 @@ function showNote(run,title,html,done,pic){
 }
 // the weavery's prices: stitching and unpicking cost more each time you do them in a run
 // st: what a card that comes already stitched adds to its price
-const PRICE={card:45,ks:80,time:35,mend:25,st:15};
+const PRICE={card:45,rare:65,ks:80,time:35,mend:25,st:15,spool:30};
 const sewPrice=run=>40+15*run.sewn,cutPrice=run=>25+25*run.cut;
 function stockFor(run){
   const K=CLASSES[run.cls],cls=rewardPool(run,{reward:[]});
-  const more=shuffle(K.pool.filter(k=>!cls.includes(k)&&!CARDS[k].ks))[0];
+  const more=pickRare(run,K.pool.filter(k=>!cls.includes(k)&&!CARDS[k].ks));
   const time=shuffle(Object.keys(CARDS).filter(k=>!CARDS[k].a&&!k.includes('+')&&CARDS[k].t!=='诅咒'&&forCls(k,run.cls)))[0];
-  return cls.concat(more,time).map(k=>({k,p:(CARDS[k].ks?PRICE.ks:CARDS[k].a?PRICE.card:PRICE.time)+(CARDS[k].st?PRICE.st:0)}));
+  return cls.concat(more,time).map(k=>({k,p:(CARDS[k].ks?PRICE.ks:CARDS[k].rr?PRICE.rare:CARDS[k].a?PRICE.card:PRICE.time)+(CARDS[k].st?PRICE.st:0)}));
 }
 function knotWare(run){const k=shuffle(knotPool(run))[0];return k?{k,p:100+10*run.stage}:null
 }
@@ -255,10 +277,11 @@ const WEAVER={rich:['金线不少嘛。好布配好牌，慢慢挑。','这么�
   cut:k=>`「${CARDS[k].n}」拆下来了，线我留着。`,mend:'伤口缝上了。别再撕开。'};
 const weaverHi=run=>rnd(run.gold<PRICE.time?WEAVER.poor:run.gold>=150?WEAVER.rich:WEAVER.mid);
 // the deck, folded: each card once with its count, stitched ones gilded, curses in madder
-const deckFold=(run,cls='')=>{const n={};run.deck.forEach(k=>n[k]=(n[k]||0)+1);
+const deckFold=(run,cls='')=>foldOf(run.deck,cls);
+const foldOf=(ks,cls='')=>{const n={};ks.forEach(k=>n[k]=(n[k]||0)+1);
   return `<div class="deck ${cls}">${Object.keys(n).map(k=>`<span class="${CARDS[k].st?'st':''} ${CARDS[k].t==='诅咒'?'cu':''}" title="${CARDS[k].d}">${CARDS[k].glyph?`<i class="gl">${SVG[CARDS[k].glyph]}</i>`:`<i style="background-image:url(img/cards/${baseOf(k)}.jpg)"></i>`}${CARDS[k].n}${CARDS[k].st?'·'+STITCH[CARDS[k].st].n:''}${n[k]>1?`<em>×${n[k]}</em>`:''}</span>`).join('')}</div>`};
 function showShop(run,done,said){
-  const st=run.stall??={stock:stockFor(run),knot:knotWare(run),mended:false};st.hi??=weaverHi(run);saveRun();
+  const st=run.stall??={stock:stockFor(run),knot:knotWare(run),spool:{k:rollSpool(),p:PRICE.spool},mended:false};st.hi??=weaverHi(run);saveRun();
   const leave=()=>{delete run.stall;done()},back=say=>showShop(run,done,say);
   const pay=p=>{if(run.gold<p){SFX('err');return false}run.gold-=p;SFX('buy');return true};
   const tag=(sold,p)=>`<span class="price ${sold?'':run.gold<p?'short':''}">${sold?'已售':`${p} 金线`}${!sold&&run.gold<p?`<small>还差 ${p-run.gold}</small>`:''}</span>`;
@@ -267,22 +290,25 @@ function showShop(run,done,said){
       <div class="cap"><h3>老织娘</h3><small>THE OLD WEAVER</small></div><p class="say">${said||st.hi}</p>
       <div class="purse"><i>${SVG.KNOT}</i><b>${run.gold}</b><small>金线</small></div><p class="trade" id="trade">指向一件货，看看买下之后</p></aside>
     <div class="smain">
-      <section class="pp"><h4 class="sh">货架</h4><p class="lead">职业牌 ${PRICE.card} · 基石 ${PRICE.ks} · 时间牌 ${PRICE.time} · 线结 ${st.knot?st.knot.p:'—'}</p>
+      <section class="pp"><h4 class="sh">货架</h4><p class="lead">职业牌 ${PRICE.card} · 稀有 ${PRICE.rare} · 基石 ${PRICE.ks} · 时间牌 ${PRICE.time} · 线结 ${st.knot?st.knot.p:'—'} · 线团 ${PRICE.spool}</p>
         <div class="shelf">${st.stock.map((w,i)=>`<div class="ware ${w.sold?'sold':''}">${cardHtml(w.k,{attr:`data-i="${i}"`,off:w.sold||run.gold<w.p})}${tag(w.sold,w.p)}</div>`).join('')}
         ${st.knot?`<div class="ware ${st.knot.sold?'sold':''}"><button class="kware" id="knotBuy" ${st.knot.sold||run.gold<st.knot.p?'disabled':''}>${knotFace(st.knot.k)}</button>${tag(st.knot.sold,st.knot.p)}</div>`:''}</div></section>
       <section class="pp"><h4 class="sh sm">手艺</h4><div class="crafts">
         <button class="craft art" id="sewBtn" ${run.gold<sewPrice(run)||!sewable(run)?'disabled':''}><i style="background-image:url(img/crafts/sew.jpg)"></i><span><b>加绣</b><small>绣线：${offerOf(run).map(x=>STITCH[x].n).join('、')||'没有能用的'}</small><small class="nx">绣过 ${run.sewn} 次 · 下次 ${sewPrice(run)+15}</small></span><em>${sewPrice(run)}</em></button>
         <button class="craft art" id="cutBtn" ${run.gold<cutPrice(run)||run.deck.length<=5?'disabled':''}><i style="background-image:url(img/crafts/cut.jpg)"></i><span><b>拆线</b><small>${run.deck.length<=5?'牌组只剩 5 张，拆不动了':'把一张牌从牌组里拆掉'}</small><small class="nx">拆过 ${run.cut} 次 · 下次 ${cutPrice(run)+25}</small></span><em>${cutPrice(run)}</em></button>
+        <button class="craft spoolc" id="spoolBuy" ${st.spool.sold||run.gold<st.spool.p||!spoolRoom(run)?'disabled':''}><i style="color:${SPOOLS[st.spool.k].c}">${SVG.KNOT}</i><span><b>${SPOOLS[st.spool.k].n}</b><small>${st.spool.sold?'已经买下':spoolRoom(run)?SPOOLS[st.spool.k].d:'线团带满了'}</small><small class="nx">线团 ${run.spools.length}/${SPOOL_MAX} · 战斗里随时用</small></span><em>${st.spool.p}</em></button>
         <button class="craft art" id="mendBtn" ${run.gold<PRICE.mend||st.mended||run.hp>=run.maxhp?'disabled':''}><i style="background-image:url(img/crafts/mend.jpg)"></i><span><b>缝补</b><small>${st.mended?'这次已经缝补过了':run.hp>=run.maxhp?'生命是满的':'回复 15 点生命'}</small><small class="nx">每次进织坊一次</small></span><em>${PRICE.mend}</em></button>
       </div></section>
       <section class="pp"><h4 class="sh sm">你的牌组 · ${run.deck.length} 张</h4>${deckFold(run)}</section>
       <div class="acts end"><button class="btn go" id="goOn">${SVG.SHUTTLE}离开织坊</button></div></div></div>`,'goOn',said!=null);
   // pointing at a ware shows what buying it leaves you with
   const trade=(p,what)=>$('trade').innerHTML=run.gold<p?`还差 <b>${p-run.gold}</b> 金线`:`金线 ${run.gold} → <b>${run.gold-p}</b>${what}`;
-  document.querySelectorAll('.shelf .ware').forEach((w,i)=>{const it=i<st.stock.length?st.stock[i]:st.knot;if(it.sold)return;
+  const extra=[st.knot].filter(Boolean);
+  document.querySelectorAll('.shelf .ware').forEach((w,i)=>{const it=i<st.stock.length?st.stock[i]:extra[i-st.stock.length];if(it.sold)return;
     w.onmouseenter=()=>trade(it.p,i<st.stock.length?` · 牌组 ${run.deck.length} → <b>${run.deck.length+1}</b>`:` · 线结 +1`);w.onmouseleave=()=>$('trade').textContent='指向一件货，看看买下之后'});
   document.querySelectorAll('.shelf .card').forEach(b=>b.onclick=()=>{const w=st.stock[+b.dataset.i];if(w.sold||!pay(w.p))return;
     w.sold=true;run.deck.push(w.k);if(CARDS[w.k].a)(run.picks??=[]).push(w.k);back(WEAVER.buy(w.k))});
+  if($('spoolBuy'))$('spoolBuy').onclick=()=>{if(st.spool.sold||!spoolRoom(run)||!pay(st.spool.p))return;st.spool.sold=true;run.spools.push(st.spool.k);back(`${SPOOLS[st.spool.k].n}收好了，打不过的时候拿出来。`)};
   if($('knotBuy'))$('knotBuy').onclick=()=>{if(st.knot.sold||!pay(st.knot.p))return;st.knot.sold=true;run.knots.push(st.knot.k);back(WEAVER.knot(st.knot.k))};
   $('sewBtn').onclick=()=>showSew(run,sewPrice(run),k=>back(WEAVER.sew(k)),()=>back(''));
   $('cutBtn').onclick=()=>showCut(run,k=>back(k?WEAVER.cut(k):''));
@@ -376,7 +402,7 @@ function showUnweave(run,key,done,back){
 
 /* ---------- Loose threads: road events, each a choice with a price ---------- */
 // ok(run): can it show up now; each option's ok(run) greys it out, go(run,done) runs it and walks on
-const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const rnd=a=>a[Math.floor(R()*a.length)];
 const TALES={
   weaver:{n:'迷途的织女',la:'THE LOST WEAVER',d:'一位织女坐在台阶上，线团散了一地。她说，只要分她一点你的命，她就把命运里的一个结让给你。',
     opts:[{t:'献出 8 点最大生命，挑一枚线结',ok:r=>r.maxhp>30&&knotPool(r).length>0,go:(r,done)=>{r.maxhp-=8;r.hp=Math.min(r.hp,r.maxhp);showKnotPick(r,done)}},
@@ -385,7 +411,7 @@ const TALES={
     opts:[{t:'花 40 金线补好它：随机一张牌加绣',ok:r=>r.gold>=40&&r.deck.some(k=>stitchesFor(k).length),go:(r,done)=>{r.gold-=40;
         const i=rnd(r.deck.map((k,i)=>i).filter(i=>stitchesFor(r.deck[i]).length)),x=rnd(stitchesFor(r.deck[i])),id=r.deck[i]+'+'+x;card(id);r.deck[i]=id;
         showNote(r,'破损的挂毯',`补好的地方多了一道绣纹：<b>${CARDS[id].n}</b> 绣上了<b>${STITCH[x].n}</b>（${STITCH[x].d}）。`,done)}},
-      {t:'撕下一块：随机拆掉一张牌，拿 25 金线',ok:r=>r.deck.length>5,go:(r,done)=>{const k=unpick(r,Math.floor(Math.random()*r.deck.length));r.gold+=25;
+      {t:'撕下一块：随机拆掉一张牌，拿 25 金线',ok:r=>r.deck.length>5,go:(r,done)=>{const k=unpick(r,Math.floor(R()*r.deck.length));r.gold+=25;
         showNote(r,'破损的挂毯',`撕下来的那块布上织着<b>${CARDS[k].n}</b>，它离开了你的牌组。金线 <b>+25</b>。`,done)}}]},
   well:{n:'回响之井',la:'THE ECHOING WELL',d:'往井里喊一声，回来的是两声。只是第二声有点走调。',
     opts:[{t:'复制一张牌，但牌组里多一张乱线',go:(r,done)=>pickCard(r,'回响之井','复制哪一张？',i=>{r.deck.push(r.deck[i],'tangle');
@@ -396,7 +422,7 @@ const TALES={
         showNote(r,'时间裂缝',`裂缝那头等着你的是<b>${FOE[r.foes[r.stage]].name}</b>。`,done)}},
       {t:'绕开它',go:(r,done)=>done()}]},
   wheel:{n:'命运纺锤',la:'THE SPINDLE OF FATE',d:'一只纺锤悬在半空，还在自己转。',
-    opts:[{t:'拨它一下',go:(r,done)=>{const n=Math.floor(Math.random()*3);
+    opts:[{t:'拨它一下',go:(r,done)=>{const n=Math.floor(R()*3);
         if(n===0&&knotPool(r).length)return showKnotPick(r,done);
         if(n===1){r.hp=r.maxhp;return showNote(r,'命运纺锤','纺锤停下时，你身上的伤口都被缝好了。生命回满。',done)}
         r.deck.push('tangle');showNote(r,'命运纺锤','纺锤缠住了你的手，一张<b>乱线</b>织进了牌组。',done)}},
@@ -415,7 +441,7 @@ const TALES={
         showNote(r,'无人的织机',`<b>${CARDS[k].n}</b> 织进了布里，再也取不出来。梭子划破了你的手，生命 <b>−6</b>。`,done)},done)},
       {t:'坐下织一会儿：金线 +45，生命 −10',ok:r=>r.hp>10,go:(r,done)=>{r.gold+=45;r.hp-=10;showNote(r,'无人的织机','你织到手指发麻，把布卖给了过路人。金线 <b>+45</b>，生命 <b>−10</b>。',done)}}]},
   dice:{n:'掷骰的老人',la:'THE OLD GAMBLER',d:'台阶上坐着一个老人，手里摇着两颗骨骰：「押三十根金线，赢了给你八十。」',
-    opts:[{t:'押 30 金线（一半机会拿回 80）',ok:r=>r.gold>=30,go:(r,done)=>{r.gold-=30;const w=Math.random()<.5;if(w)r.gold+=80;
+    opts:[{t:'押 30 金线（一半机会拿回 80）',ok:r=>r.gold>=30,go:(r,done)=>{r.gold-=30;const w=R()<.5;if(w)r.gold+=80;
         showNote(r,'掷骰的老人',w?'骰子停在两个六。老人笑着数给你 <b>80</b> 根金线。':'骰子停在一和二。老人把你的 <b>30</b> 根金线收进袖子里。',done)}},
       {t:'摇摇头走开',go:(r,done)=>done()}]}
 };
