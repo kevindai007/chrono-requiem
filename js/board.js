@@ -8,7 +8,7 @@ try{const v=+localStorage.getItem('cr-speed');if([1,2,4].includes(v))SPEED.v=v}c
 function applySpeed(){$('speedBtn').innerHTML=SVG.GLASS+`<span class="lb">${SPEED.v}×</span>`;$('speedBtn').title=`结算速度：${SPEED.v}×（1× → 2× → 4×）。弹反、重击这些关键拍不会快过 0.6 秒`}
 
 let lastSand=null;
-function render(){renderTop();renderBoard();renderHand()}
+function render(){renderTop();renderBoard();renderHand();saveRun()}
 function renderTop(){
   const F=FL();
   $('floorNo').textContent=F.floor;$('turnNo').textContent=S.turn;countTo($('goldNo'),S.run.gold||0);$('knotsNo').innerHTML=knotRow(S.run);$('knotsNo').hidden=!S.run.knots?.length;

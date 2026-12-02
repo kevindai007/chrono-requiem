@@ -709,6 +709,12 @@ button{font-family:var(--f-body);cursor:pointer;color:inherit}
 .pk-foot .btns{display:flex;gap:10px}
 .pk-foot .btn{min-width:0;flex:none;padding:14px 22px}
 .pk-foot .btn.go{min-width:220px}
+.pk-foot .casual{display:flex;flex-direction:column;justify-content:center;gap:2px;max-width:210px;padding:8px 14px 8px 40px;position:relative;border:0;background:var(--flax2) var(--linen);box-shadow:inset 0 0 0 1.5px var(--flax4);text-align:left;font-family:var(--f-display)}
+.pk-foot .casual::before{content:"";position:absolute;left:13px;top:50%;width:16px;height:16px;margin-top:-8px;box-shadow:inset 0 0 0 1.5px var(--gold);background:var(--flax)}
+.pk-foot .casual.on::before{background:var(--gold) radial-gradient(circle,var(--flax2) 0 3px,transparent 3.5px)}
+.pk-foot .casual b{font-weight:900;font-size:15px;letter-spacing:.14em;color:var(--ink)}
+.pk-foot .casual small{font-size:11.5px;line-height:1.35;color:var(--ink2)}
+.pk-foot .casual.on{box-shadow:inset 0 0 0 1.5px var(--gold)}
 
 @media (max-width:1100px){
   .loom{grid-template-columns:1fr}
@@ -755,6 +761,7 @@ button{font-family:var(--f-body);cursor:pointer;color:inherit}
   .pk-foot .who{display:flex;align-items:baseline;gap:10px}.pk-foot .who b{font-size:22px}
   .pk-foot .pitch{flex-direction:column;align-items:flex-start;gap:4px}.pk-foot .pitch p{padding-left:0;border-left:0;font-size:13.5px;line-height:1.5}
   .pk-foot .btn,.pk-foot .btn.go{padding:10px 14px}
+  .pk-foot .casual{flex:1 1 100%;max-width:none}
   .pk-foot .btns{flex-wrap:wrap}.pk-foot .btn,.pk-foot .btn.go{flex:1;min-width:0}
   .cart .nm{padding:8px 46px}.cart .nm::before,.cart .nm::after{width:26px;height:26px;margin-top:-13px}
 }

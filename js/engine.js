@@ -3,7 +3,7 @@
 let S;
 function newRun(stage,cls,key){
   const C=CLASSES[cls];
-  const run={stage,cls,maxhp:C.hp+5*stage,deck:GENERAL.concat(C.deck),foes:rollFoes(),gold:0,road:[],sewn:0,cut:0,knots:[],woven:[],tales:[],log:[]};run.hp=run.maxhp;
+  const run={stage,cls,casual:CASUAL.v,maxhp:C.hp+5*stage,deck:GENERAL.concat(C.deck),foes:rollFoes(),gold:0,road:[],sewn:0,cut:0,knots:[],woven:[],tales:[],log:[]};run.hp=run.maxhp;
   if(key)run.foes[stage]=key;
   startFight(run);
 }
@@ -58,9 +58,11 @@ const THREADS={
     peek:run=>[`金线 +${spoolGold(run)}`,'捡起来就上路']}
 };
 const spoolGold=run=>30+5*run.stage,wheelHeal=run=>Math.min(run.maxhp-run.hp,Math.round(run.maxhp*.3));
-function walk(run){
-  const step=run.road.shift();delete run.offer;
+// again: walk the step you were on once more (a saved climb resuming mid-road) instead of taking the next one
+function walk(run,again){
+  const step=again?run.cur:run.road.shift();if(!again){delete run.offer;delete run.fork;delete run.tale}run.cur=step;
   if(!step){startFight(run);render();showRules(true);return}
+  saveRun();
   if(step==='fork')return showFork(run,()=>walk(run));
   THREADS[step].go(run,()=>walk(run));
 }
@@ -319,6 +321,17 @@ let hintMsg='';function setHint(m){hintMsg=m;SFX('err');render();setTimeout(()=>
 /* ---------- Foresight: the preview runs the real rules on a copy of the state ---------- */
 // SIM silences the screen (floats, banners); FX collects the floats of the beat being stepped so the board can name what happened
 let SIM=false,FX=null;
+/* ---------- Saving the climb: the whole state goes to localStorage whenever the board settles, so a closed tab picks up where it left off ---------- */
+// SAVE.on stays off until a class is confirmed or a saved climb resumes, so the warrior laid out behind the class pick is never kept.
+// A climb that is over (a fall outside the casual weave, or the summit) is wiped, so a refresh cannot undo a death
+const SAVE={on:false,key:'cr-run'};
+function saveRun(){if(SIM||!SAVE.on||!S||S.busy)return;
+  const done=S.over==='lose'&&!S.run.casual||S.over==='win'&&S.stage===TOWER.length-1;
+  try{if(done)localStorage.removeItem(SAVE.key);else localStorage.setItem(SAVE.key,JSON.stringify(S))}catch(e){}}
+function loadRun(){try{return JSON.parse(localStorage.getItem(SAVE.key))}catch(e){return null}}
+// the casual weave: a fall can be retried from the start of that floor, and the climb is kept out of the records
+const CASUAL={v:false};
+try{CASUAL.v=localStorage.getItem('cr-casual')==='1'}catch(e){}
 function sim(st,fn){
   const real=S;S=structuredClone(st);SIM=true;let out,res;
   try{out=fn()}finally{res=S;S=real;SIM=false}
