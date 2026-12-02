@@ -24,7 +24,10 @@ function openScr(mode,mast,main,focus,quiet){
 function closePanel(){calmDown();$('scr').hidden=true;setMood(fightMood())}
 const fightMood=()=>S.stage>=5?'boss':'battle';
 const SCR_SOUND={win:'win',lose:'lose',end:'summit'};
+// the jump-to-any-foe panel is for testing only: it shows when the page is opened with ?debug
+const DEBUG=/[?&]debug\b/.test(location.search);
 function floorPicker(){
+  if(!DEBUG)return '';
   return `<details class="dbg"><summary>试玩：直接跳到任一只怪（从头开始的生命和牌组）</summary><div class="floors">${TOWER.map((p,i)=>`<div class="fl"><em>${FOE[p[0]].floor}</em><div>${p.map(k=>`<button data-fl="${i}" data-k="${k}" class="${i===S.stage&&k===FL().key?'cur':''}">${FOE[k].name}</button>`).join('')}</div></div>`).join('')}</div></details>`;
 }
 function wireFloors(){document.querySelectorAll('.floors button').forEach(b=>b.onclick=()=>{newRun(+b.dataset.fl,S.run.cls,b.dataset.k);render();showRules(true)})}
@@ -40,6 +43,9 @@ function pkRow(k){
     <span class="pk-cards">${P.show.map(x=>`<span class="fc"><i style="background-image:url(img/cards/${x}.jpg)"></i><b>${CARDS[x].n}</b><small>${C.arch[CARDS[x].a]}</small></span>`).join('')}</span>
     <span class="tas"></span></button>`;
 }
+function updateCasual(){const b=$('pkCasual');b.classList.toggle('on',CASUAL.v);b.setAttribute('aria-pressed',CASUAL.v);
+  b.querySelector('small').textContent=CASUAL.v?'倒下了可以重试本层，这一局不计纪录':'倒下了整局结束，可以冲纪录'}
+$('pkCasual').onclick=()=>{CASUAL.v=!CASUAL.v;try{localStorage.setItem('cr-casual',CASUAL.v?'1':'0')}catch(e){}updateCasual();SFX('tap')};
 function updatePick(){
   document.querySelectorAll('.pk-row').forEach(r=>{const on=r.dataset.cl===pickSel;r.classList.toggle('on',on);r.setAttribute('aria-pressed',on)});
   const C=CLASSES[pickSel],P=PICK[pickSel];
@@ -53,12 +59,12 @@ function showClassPick(first){
   $('pkRows').innerHTML=Object.keys(CLASSES).map(pkRow).join('');
   document.querySelectorAll('.pk-row').forEach(r=>{r.onclick=()=>{pickSel=r.dataset.cl;updatePick();sway(r)};r.ondblclick=()=>$('pkGo').click()});
   $('pkBack').hidden=first===true;
-  $('pick').hidden=false;$('pick').scrollTop=0;updatePick();setMood('road');
+  $('pick').hidden=false;$('pick').scrollTop=0;updatePick();updateCasual();setMood('road');
   if(!CALM)gsap.from('.pk-row',{y:-70,rotation:i=>(i-1)*3,opacity:0,stagger:.12,duration:.8,ease:'back.out(1.3)',clearProps:'transform,opacity'});
   const f=document.querySelector('.pk-row.on');if(f)f.focus({preventScroll:true});
 }
 // a run sets out with one knot of three drawn at random, so no two climbs start the same; the first fight is laid out again with it
-$('pkGo').onclick=()=>{$('pick').hidden=true;newRun(0,pickSel);render();
+$('pkGo').onclick=()=>{$('pick').hidden=true;SAVE.on=true;newRun(0,pickSel);render();
   showKnotPick(S.run,()=>{startFight(S.run);render();showRules(true)},'出发前，老织娘塞给你三枚线结：挑一枚带上')};
 $('pkBack').onclick=()=>{$('pick').hidden=true;if(S.over)showEnd()};
 
@@ -85,7 +91,7 @@ function showRules(intro){
     ${towerCol()}</div>`,'startBtn');
   wireFloors();$('pickBtn').onclick=()=>showClassPick();
   // toggle in place: rebuilding the briefing would replay its entrance and jump back to the top
-  const fb=$('fateBtn');if(fb)fb.onclick=()=>{S.fate.on=!S.fate.on;fb.classList.toggle('go',S.fate.on);fb.textContent=S.fate.on?'已接下（再点放弃）':'接下';renderTop()};
+  const fb=$('fateBtn');if(fb)fb.onclick=()=>{S.fate.on=!S.fate.on;fb.classList.toggle('go',S.fate.on);fb.textContent=S.fate.on?'已接下（再点放弃）':'接下';renderTop();saveRun()};
   $('startBtn').onclick=()=>{closePanel();if(fresh){banner(F.floor,F.name);fightIn()}};
 }
 
@@ -96,7 +102,8 @@ function logFight(){
 }
 // the best climb per class, kept in this browser: the highest floor reached, and the fewest turns to the summit
 function bestRecord(run,top){
-  let all={};try{all=JSON.parse(localStorage.getItem('cr-best'))||{}}catch(e){}
+  let all={};if(run.casual){try{all=JSON.parse(localStorage.getItem('cr-best'))||{}}catch(e){}return {was:all[run.cls]||{floor:0},better:false,turns:run.log.reduce((a,x)=>a+x.turns,0),casual:true}}
+  try{all=JSON.parse(localStorage.getItem('cr-best'))||{}}catch(e){}
   const was=all[run.cls]||{floor:0},turns=run.log.reduce((a,x)=>a+x.turns,0),now={floor:Math.max(was.floor,run.stage+1),turns:was.turns};
   const better=top?!was.turns||turns<was.turns:run.stage+1>was.floor;
   if(top&&better)now.turns=turns;
@@ -108,10 +115,11 @@ function recapHtml(run,top){
   const L=run.log,R=S.rec??=bestRecord(run,top),sum=k=>L.reduce((a,x)=>a+x[k],0),peak=Math.max(0,...L.map(x=>x.best)),tries=L.filter(x=>!x.win).length;
   const goal=top?(R.better?`新纪录：${R.turns} 回合登顶${R.was.turns?`（原来 ${R.was.turns}）`:''}`:`这次 ${R.turns} 回合，${CLASSES[run.cls].n}的纪录是 ${R.was.turns} 回合`)
     :(R.better?`新纪录：${CLASSES[run.cls].n}走到了第 ${ROM[run.stage+1]} 层`:`${CLASSES[run.cls].n}最远走到过第 ${ROM[R.was.floor]} 层${R.was.turns?`，最快 ${R.was.turns} 回合登顶`:''}`);
+  const line=R.casual?`休闲织法，这一局不计纪录`:goal;
   return `<section class="pp recap"><h4 class="sh sm">这一局</h4>
     <p class="rsum">战斗 <b>${L.length}</b> 场${tries?`（重试 ${tries} 次）`:''} · 共 <b>${sum('turns')}</b> 回合 · 弹反 <b>${sum('parries')}</b> 次 · 最高一拍 <b>${peak}</b></p>
     <ol class="rlog">${L.map(x=>`<li class="${x.win?'':'lost'}"><em>${ROM[x.f+1]}</em><b>${x.foe}${x.elite?'<small>乱线</small>':''}</b><span>${x.turns} 回合</span><span>−${x.lost} 生命</span><span>${x.win?`最高 ${x.best}`:'倒下'}</span></li>`).join('')}</ol>
-    <p class="goal ${R.better?'new':''}">${SVG.KNOT}${goal}</p></section>`;
+    <p class="goal ${R.better?'new':''}">${SVG.KNOT}${line}</p></section>`;
 }
 function showEnd(){
   if(!$('scr').hidden&&$('scr').dataset.end===String(S.uid))return;
@@ -125,9 +133,9 @@ function showEnd(){
         <div class="stats">${stat(SVG.SAND,'','回合',S.turn)}${stat(SVG.BURST,'ind','最高一拍',B?B.d:0,{sm:B?bestAt+(B.cards.length?' · '+B.cards.join('、'):''):''})}${stat(SVG.CLAW,'mo','敌方剩余',S.ehp)}</div>
         <h4 class="sh sm">它的节奏</h4>${rulesList(F.rules)}
         ${recapHtml(S.run,false)}
-        <div class="acts"><button class="btn" id="runBtn">${SVG.REDO}重新选职业</button><button class="btn red" id="retryBtn">${SVG.SHUTTLE}重试本层</button></div>
-        <p class="coda">钟针仍在前行</p></div></div>`,'retryBtn');
-    $('retryBtn').onclick=()=>{closePanel();startFight(S.run,S.foeKey);render();fightIn();banner(FL().floor,FL().name)};
+        <div class="acts">${S.run.casual?`<button class="btn" id="runBtn">${SVG.REDO}重新选职业</button><button class="btn red" id="retryBtn">${SVG.SHUTTLE}重试本层</button>`:`<button class="btn red" id="runBtn">${SVG.SHUTTLE}再登钟楼</button>`}</div>
+        <p class="coda">钟针仍在前行</p></div></div>`,S.run.casual?'retryBtn':'runBtn');
+    if($('retryBtn'))$('retryBtn').onclick=()=>{closePanel();startFight(S.run,S.foeKey);render();fightIn();banner(FL().floor,FL().name)};
     $('runBtn').onclick=()=>showClassPick();
   }else if(last){
     const ks=[...new Set(S.run.deck)];
@@ -147,7 +155,7 @@ function showEnd(){
       <div class="acts end"><button class="btn go" id="goOn">${SVG.KNOT}挑一枚线结</button></div></div>`,'goOn');
     $('goOn').onclick=()=>{run.hp=S.hp;run.gold+=g;payFate(run);showKnotPick(run,()=>walk(run))};
   }else{
-    const N=FOE[S.run.foes[S.stage+1]],pool=rewardPool(S.run,F);if(S.run.rift){const x=shuffle(CLASSES[S.run.cls].pool.filter(k=>!pool.includes(k)&&!CARDS[k].ks))[0];if(x)pool.unshift(x)}
+    const N=FOE[S.run.foes[S.stage+1]],pool=S.pool??=(p=>{if(S.run.rift){const x=shuffle(CLASSES[S.run.cls].pool.filter(k=>!p.includes(k)&&!CARDS[k].ks))[0];if(x)p.unshift(x)}return p})(rewardPool(S.run,F));
     openScr('win',MAST(metaHtml()),`<div class="vban"><b>胜利</b><span>VICTORY</span></div><div class="body">
       <div class="hero-col"><div class="ip fig"><div class="pic" style="background-image:url(img/classes/body_${cls}.jpg)" role="img" aria-label="${CL().n}"></div></div>
         <div class="foecrest"><i style="background-image:url(${F.img})"></i></div>
@@ -166,7 +174,7 @@ function showEnd(){
     $('skipBtn').onclick=()=>next(null);
     if($('weaveBtn'))$('weaveBtn').onclick=()=>{const run=S.run;if(run.woven.length<WEAVE_MAX){run.woven.push(F.key);next(null)}else showUnweave(run,F.key,()=>next(null),showEnd)};
   }
-  $('scr').dataset.end=String(S.uid);
+  $('scr').dataset.end=String(S.uid);saveRun();
 }
 
 /* ---------- The road: a fork in the red thread, the weavery, the spinning wheel ---------- */
@@ -193,9 +201,10 @@ function pack(run){
 }
 // the red thread drops from a knot and splits into one strand per choice; each strand ends in a woven picture
 function showFork(run,done){
-  const opts=forkOptions(run),n=opts.length,more=run.road.includes('fork');
-  // the fork after this one, drawn now for each strand, so a strand can be taken for where it leads
-  const ahead=more||run.stage<ROAD.length?opts.map(()=>forkOptions({...run,stage:more?run.stage:run.stage+1,road:[]})):null;
+  // the fork after this one is drawn now for each strand, so a strand can be taken for where it leads; both are kept on the run,
+  // so a saved climb resumes on the same fork
+  const more=run.road.includes('fork'),fk=run.fork??=(opts=>({opts,ahead:more||run.stage<ROAD.length?opts.map(()=>forkOptions({...run,stage:more?run.stage:run.stage+1,road:[]})):null}))(forkOptions(run));
+  const {opts,ahead}=fk,n=opts.length;saveRun();
   openScr('road',pageHd('岔路',run),`<div class="body forkpg">
     ${nextFoe(run)}
     <div class="fmain"><h2 class="ttl">红线在这里分岔</h2>
@@ -210,7 +219,7 @@ function showFork(run,done){
   const paths=document.querySelectorAll('.split path');
   document.querySelectorAll('.strand').forEach(b=>{const p=paths[+b.dataset.i];
     b.onmouseenter=b.onfocus=()=>p.classList.add('hot');b.onmouseleave=b.onblur=()=>p.classList.remove('hot');
-    b.onclick=()=>{if(ahead)run.ahead=ahead[+b.dataset.i];THREADS[b.dataset.k].go(run,done)}});
+    b.onclick=()=>{if(ahead)run.ahead=ahead[+b.dataset.i];run.cur=b.dataset.k;THREADS[b.dataset.k].go(run,done)}});
 }
 // a short page on the road; pic names one of the road pictures img/rd_<pic>.jpg
 function showNote(run,title,html,done,pic){
@@ -239,7 +248,7 @@ const weaverHi=run=>rnd(run.gold<PRICE.time?WEAVER.poor:run.gold>=150?WEAVER.ric
 const deckFold=(run,cls='')=>{const n={};run.deck.forEach(k=>n[k]=(n[k]||0)+1);
   return `<div class="deck ${cls}">${Object.keys(n).map(k=>`<span class="${CARDS[k].st?'st':''} ${CARDS[k].t==='诅咒'?'cu':''}" title="${CARDS[k].d}">${CARDS[k].glyph?`<i class="gl">${SVG[CARDS[k].glyph]}</i>`:`<i style="background-image:url(img/cards/${baseOf(k)}.jpg)"></i>`}${CARDS[k].n}${CARDS[k].st?'·'+STITCH[CARDS[k].st].n:''}${n[k]>1?`<em>×${n[k]}</em>`:''}</span>`).join('')}</div>`};
 function showShop(run,done,said){
-  const st=run.stall??={stock:stockFor(run),knot:knotWare(run),mended:false};st.hi??=weaverHi(run);
+  const st=run.stall??={stock:stockFor(run),knot:knotWare(run),mended:false};st.hi??=weaverHi(run);saveRun();
   const leave=()=>{delete run.stall;done()},back=say=>showShop(run,done,say);
   const pay=p=>{if(run.gold<p){SFX('err');return false}run.gold-=p;SFX('buy');return true};
   const tag=(sold,p)=>`<span class="price ${sold?'':run.gold<p?'short':''}">${sold?'已售':`${p} 金线`}${!sold&&run.gold<p?`<small>还差 ${p-run.gold}</small>`:''}</span>`;
@@ -270,7 +279,7 @@ function showShop(run,done,said){
   $('mendBtn').onclick=()=>{if(!pay(PRICE.mend))return;st.mended=true;run.hp=Math.min(run.maxhp,run.hp+15);SFX('heal');back(WEAVER.mend)};
   $('goOn').onclick=leave;
 }
-function showWheel(run,done){
+function showWheel(run,done){saveRun();
   const h=wheelHeal(run);
   openScr('road',pageHd('纺车',run),`<div class="body"><h2 class="ttl">在纺车边歇一歇</h2><p class="lead">炉火正旺，两件事只来得及做一件</p>
     <div class="wheelpg"><span class="scene" style="background-image:url(img/road/wheel.jpg)"></span>
@@ -403,7 +412,8 @@ const TALES={
 const oathPool=r=>CLASSES[r.cls].pool.filter(k=>CARDS[k].ks&&!r.deck.some(d=>baseOf(d)===k));
 function showTale(run,done){
   // tales you have not met this run come first; only when they run out does one repeat
-  const can=Object.keys(TALES).filter(k=>!TALES[k].ok||TALES[k].ok(run)),fresh=can.filter(k=>!run.tales.includes(k)),key=rnd(fresh.length?fresh:can),T=TALES[key];run.tales.push(key);
+  if(!run.tale){const can=Object.keys(TALES).filter(k=>!TALES[k].ok||TALES[k].ok(run)),fresh=can.filter(k=>!run.tales.includes(k));run.tale=rnd(fresh.length?fresh:can);run.tales.push(run.tale);saveRun()}
+  const T=TALES[run.tale];
   openScr('road',pageHd('线头',run),`<div class="body"><div class="tale ip"><span class="np" style="background-image:url(img/road/tale.jpg)"></span><span class="kick">${T.la}</span><h2>${T.n}</h2><p>${T.d}</p></div>
     <div class="taleopts">${T.opts.map((o,i)=>`<button class="craft" data-i="${i}" ${o.ok&&!o.ok(run)?'disabled':''}><i>${SVG.FLEUR}</i><span><b>${o.t}</b></span></button>`).join('')}</div></div>`);
   document.querySelectorAll('.taleopts .craft').forEach(b=>b.onclick=()=>T.opts[+b.dataset.i].go(run,done));
