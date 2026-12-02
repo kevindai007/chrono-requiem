@@ -4,7 +4,7 @@ let S;
 function newRun(stage,cls,key){
   const C=CLASSES[cls];
   const a=ASC.v,hp=Math.round((C.hp+5*stage)*(a>=9?.9:1));
-  const run={stage,cls,casual:CASUAL.v,asc:a,vow:rollVows(),maxhp:hp,deck:GENERAL.concat(C.deck,a>=5?['tangle']:[]),foes:rollFoes(),gold:0,road:[],sewn:0,cut:0,knots:[],woven:[],tales:[],log:[]};run.hp=run.maxhp;
+  const run={stage,cls,casual:CASUAL.v,asc:a,vow:rollVows(),spools:[],maxhp:hp,deck:GENERAL.concat(C.deck,a>=5?['tangle']:[]),foes:rollFoes(),gold:0,road:[],sewn:0,cut:0,knots:[],woven:[],tales:[],log:[]};run.hp=run.maxhp;
   if(key)run.foes[stage]=key;
   startFight(run);
 }
@@ -16,7 +16,7 @@ function startFight(run,key){
      deck:lead(shuffle(run.deck.slice())),hand:[],discard:[],events:[],genUpTo:0,uid:1,over:null,log:[],pending:null,busy:false,resolving:null,hist:[],doneUpTo:0,E:F.init()};
   if(key){S.foeKey=key;S.emax=S.ehp=Math.round(F.hp*eliteHp())}
   if(F.boss&&asc(10))S.emax=S.ehp=Math.round(F.hp*1.15);
-  const plain=F.boss||F.moods;S.ph=plain?0:Math.floor(Math.random()*6);S.tw=!plain&&Math.random()<(asc(6)?1:TWIST_ODDS)?shuffle(Object.keys(TWISTS))[0]:null;
+  const plain=F.boss||F.moods;S.ph=plain?0:Math.floor(R()*6);S.tw=!plain&&R()<(asc(6)?1:TWIST_ODDS)?shuffle(Object.keys(TWISTS))[0]:null;
   if(S.tw&&TWISTS[S.tw].hp)S.emax=S.ehp=Math.round(S.emax*TWISTS[S.tw].hp);
   if(hasK('black'))S.ehp=Math.round(S.emax*.9);
   if(hasK('hourglass'))S.sand++;if(hasK('spindle'))S.drawN=6;if(hasK('rustnail'))S.rage=3;if(hasK('venomsac'))S.poison=5;
@@ -31,7 +31,7 @@ function startFight(run,key){
 const lead=d=>d.filter(k=>CARDS[k].st!=='lead').concat(d.filter(k=>CARDS[k].st==='lead'));
 // climb to the next floor with the HP this fight left you, taking card k (or none) and the gold thread the fight earned;
 // with ui, the steps of ROAD for this gap are walked before the next fight (the balance AI calls it without, straight to the fight)
-function nextFloor(k,ui){const run=S.run;if(k){run.deck.push(k);if(CARDS[k].a)(run.picks??=[]).push(k)}run.gold=(run.gold||0)+loot();run.rift=false;run.maxhp+=5;run.hp=healTo();
+function nextFloor(k,ui){const run=S.run;if(S.drop&&spoolRoom(run))run.spools.push(S.drop);if(k){run.deck.push(k);if(CARDS[k].a)(run.picks??=[]).push(k)}run.gold=(run.gold||0)+loot();run.rift=false;run.maxhp+=5;run.hp=healTo();
   payFate(run);run.stage++;if(!ui)return startFight(run);run.road=ROAD[run.stage-1].slice();walk(run)}
 // gold thread for a win: a base that grows with the floor, one per 10 of the fight's best beat, two per parry
 const loot=()=>Math.round((18+3*S.stage+Math.floor((S.best?.d||0)/10)+2*(S.parries||0)+(FL().key==='knight'?30:0))*(hasK('abacus')?1.3:1)*(S.run.rift&&!S.foeKey?2:1)*(S.tw==='gilded'?1.5:1)*(asc(4)?.8:1));
@@ -72,7 +72,7 @@ function walk(run,again){
 function forkOptions(run){
   const left=Object.keys(THREADS).filter(k=>THREADS[k].ok(run)),out=[];
   if(run.ahead){for(const k of run.ahead)if(left.includes(k)){out.push(k);left.splice(left.indexOf(k),1)}delete run.ahead}
-  while(out.length<FORK_N&&left.length){let r=Math.random()*left.reduce((a,k)=>a+THREADS[k].w,0);
+  while(out.length<FORK_N&&left.length){let r=R()*left.reduce((a,k)=>a+THREADS[k].w,0);
     const i=left.findIndex(k=>(r-=THREADS[k].w)<0);out.push(left.splice(i<0?0:i,1)[0])}
   return out;
 }
@@ -81,21 +81,24 @@ function forkOptions(run){
 // KS_ODDS it is that archetype's keystone if you do not hold it yet; the other comes from anywhere in the pool.
 // Keystones only show up past the first floor, and never two in one offer
 const KS_ODDS=.4;
+// a rare card turns up in an offer slot with rareOdds, which grows with the floor
+const rareOdds=run=>.1+.06*run.stage;
+const pickRare=(run,ks)=>{const rs=ks.filter(k=>CARDS[k].rr),cs=ks.filter(k=>!CARDS[k].rr);return shuffle(rs.length&&(!cs.length||R()<rareOdds(run))?rs:cs)[0]};
 function rewardPool(run,F){
   const K=CLASSES[run.cls],picks=run.picks||[],cls=[],late=run.stage>=1;
   const pool=K.pool.filter(k=>late||!CARDS[k].ks);
   if(late){const n={};picks.forEach((k,i)=>{const a=CARDS[k].a;n[a]=(n[a]||0)+1+i/100});
     const top=Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||shuffle(Object.keys(K.arch))[0];
     const ks=pool.find(k=>CARDS[k].a===top&&CARDS[k].ks&&!run.deck.some(d=>baseOf(d)===k));
-    cls.push(ks&&Math.random()<KS_ODDS?ks:shuffle(pool.filter(k=>CARDS[k].a===top&&!CARDS[k].ks))[0])}
-  for(const k of shuffle(pool.slice())){if(cls.length>=2)break;if(cls.includes(k)||(CARDS[k].ks&&cls.some(c=>CARDS[c].ks)))continue;cls.push(k)}
-  return cls.map(k=>Math.random()<STITCHED_ODDS?stitchRandom(k):k).concat(shuffle(F.reward.filter(k=>forCls(k,run.cls))).slice(0,1));
+    cls.push(ks&&R()<KS_ODDS?ks:pickRare(run,pool.filter(k=>CARDS[k].a===top&&!CARDS[k].ks)))}
+  while(cls.length<2){const k=pickRare(run,pool.filter(k=>!cls.includes(k)&&!(CARDS[k].ks&&cls.some(c=>CARDS[c].ks))));if(!k)break;cls.push(k)}
+  return cls.map(k=>R()<STITCHED_ODDS?stitchRandom(k):k).concat(shuffle(F.reward.filter(k=>forCls(k,run.cls))).slice(0,1));
 }
 // now and then a class card on offer comes already stitched, with a stitch drawn at random
 const STITCHED_ODDS=.25;
 // the life you climb to the next floor with: the floor raises your maximum by 5 and mends FLOOR_HEAL of it
 const healTo=()=>hasK('black')?S.hp:Math.min(S.maxhp+5,S.hp+Math.round((S.maxhp+5)*floorHeal()));
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function draw(n){for(let i=0;i<n;i++){if(!S.deck.length){if(!S.discard.length)return;S.deck=shuffle(S.discard);S.discard=[]}S.hand.push(S.deck.pop())}}
 function ev(o){if(S.edge&&o.dmg&&(o.side==='h'||o.side==='c'))o.dmg+=S.edge;if(o.fx&&hasK('whetstone')&&!S.whet){S.whet=true;o.dmg+=6}o.id=S.uid++;S.events.push(o);return o}
 function gen(h){
@@ -313,6 +316,13 @@ function playCard(i,target){
   S.pending=null;render();pullThreads(before);
   if(S.over)setTimeout(showEnd,overFx());
 }
+// a spool from the bag: no sand, and since it can draw or move the foe, it closes the turn's undo
+function useSpool(i){
+  if(S.busy||S.over)return;const k=S.run.spools[i];if(!k)return;
+  if(SPOOLS[k].go()===false)return setHint(`${SPOOLS[k].n}现在用不上`);
+  S.run.spools.splice(i,1);UNDO=[];UNDO_LOCK=true;S.pending=null;SFX('play');render();
+  if(S.over)setTimeout(showEnd,overFx());
+}
 function undoCard(){
   if(!UNDO.length||S.busy||S.over)return;
   const before=chipPos();S=Object.assign(UNDO.pop(),{run:S.run,pending:null});
@@ -327,12 +337,15 @@ let SIM=false,FX=null;
 // SAVE.on stays off until a class is confirmed or a saved climb resumes, so the warrior laid out behind the class pick is never kept.
 // A climb that is over (a fall outside the casual weave, or the summit) is wiped, so a refresh cannot undo a death
 const SAVE={on:false,key:'cr-run'};
-function saveRun(){if(SIM||!SAVE.on||!S||S.busy)return;
+function saveRun(){if(SIM||!SAVE.on||!S||S.busy)return;S.run.rs=RNG.s;
   const done=S.over==='lose'&&!S.run.casual||S.over==='win'&&S.stage===TOWER.length-1;
   try{if(done)localStorage.removeItem(SAVE.key);else localStorage.setItem(SAVE.key,JSON.stringify(S))}catch(e){}}
 function loadRun(){try{return JSON.parse(localStorage.getItem(SAVE.key))}catch(e){return null}}
 // the casual weave: a fall can be retried from the start of that floor, and the climb is kept out of the records
 const CASUAL={v:false};
+// 今日织线: the local date, hashed with the class into the seed of the rules' dice (RNG)
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const seedOf=str=>{let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0};
 // 天命: ASC.v is the level the next climb sets out at; cr-asc keeps, per class, the highest level opened in this browser
 const ASC={v:0};
 const ascOpen=cls=>{try{return Math.min(ASC_MAX,(JSON.parse(localStorage.getItem('cr-asc'))||{})[cls]||0)}catch(e){return 0}};
@@ -340,8 +353,8 @@ function ascUnlock(run){if(run.casual||run.asc>=ASC_MAX||ascOpen(run.cls)>run.as
   try{const all=JSON.parse(localStorage.getItem('cr-asc'))||{};all[run.cls]=run.asc+1;localStorage.setItem('cr-asc',JSON.stringify(all))}catch(e){}return true}
 try{CASUAL.v=localStorage.getItem('cr-casual')==='1'}catch(e){}
 function sim(st,fn){
-  const real=S;S=structuredClone(st);SIM=true;let out,res;
-  try{out=fn()}finally{res=S;S=real;SIM=false}
+  const real=S,rs=RNG.s;S=structuredClone(st);SIM=true;let out,res;
+  try{out=fn()}finally{res=S;S=real;SIM=false;RNG.s=rs}
   return {st:res,out};
 }
 function stepBeat(b){
