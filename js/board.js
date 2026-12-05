@@ -15,10 +15,11 @@ function renderTop(){
   $('foeName').textContent=F.name;
   $('enemyArt').style.backgroundImage=`url(${F.img})`;
   document.querySelector('.half.hero').style.setProperty('--hero',`url(${art(`img/classes/hero_${S.run.cls}.jpg`)})`);
-  const hp=(S.hp/S.maxhp*100)+'%',ehp=(S.ehp/S.emax*100)+'%';
-  $('hpBar').style.width=hp;$('hpLag').style.width=hp;$('hpTxt').textContent=`${S.hp} / ${S.maxhp}`;
-  $('ehpBar').style.width=ehp;$('ehpLag').style.width=ehp;$('ehpTxt').textContent=`${S.ehp} / ${S.emax}`;
+  gauge($('hpBar'),$('hpLag'),S.hp/S.maxhp*100,'hero');rollTo($('hpTxt'),S.hp,S.maxhp);
+  gauge($('ehpBar'),$('ehpLag'),S.ehp/S.emax*100,S.stage+':'+S.foeKey);rollTo($('ehpTxt'),S.ehp,S.emax);
+  $('arena').classList.toggle('low',S.hp>0&&S.hp*10<S.maxhp*3);
   $('foeHalf').classList.toggle('rage',!!(F.rage&&F.rage()));
+  const hv=nextHeavy();$('foeHalf').classList.toggle('charging',!!hv);
   const K=CL();$('heroName').textContent=K.n;
   $('heroRes').textContent=S.run.cls==='warrior'?`怒气 ${S.rage}/${S.rageMax}`:S.run.cls==='rogue'?`连击 ${S.combo}/${S.comboMax}`:`霜冻 ${S.frost}/${FROST}`;
   const T=(c,on,t)=>on?`<span class="tag ${c}">${t}</span>`:'';
@@ -27,6 +28,9 @@ function renderTop(){
       :T('mg',S.events.some(e=>e.side==='c'),`吟唱 ${S.events.filter(e=>e.side==='c').length}`)+T('mg',S.chain,`连锁 ${S.chain}`)+T('mg',S.barrier,'屏障')+T('mg',S.prism,'棱镜')+T('mg',S.flow,'法力回流')+T('mg',S.rime,'寒霜印记')+T('mg',S.tide,'元素潮汐')+T('mg',S.linger,'余韵')+T('mg',S.zero,'绝对零度')+T('mg',S.iceArmor,'冰甲')+T('mg',S.med,'冥想 +1')+T('mg',S.refund,`回流 +${S.refund}`))+(S.cry?'<span class="tag rg">战吼</span>':'')+(S.smoke.length?'<span class="tag cb">烟幕</span>':'')+(S.parried?'<span class="tag ok">本回合已弹反</span>':'')+(S.dmgLast?`<span class="tag">上回合受伤 ${S.dmgLast}</span>`:'');
   let st='';
   if(F.moods){const m=F.mood();st+=`<span class="mood ${m}" style="background-image:url(img/moods/${m}.jpg)" title="${MOODS[m]}"></span>`}
+  const inc=[0,1,2].map(k=>S.beat+k).filter(b=>b>S.doneUpTo).reduce((a,b)=>a+atkE(b).reduce((x,e)=>x+e.dmg,0),0);
+  st+=(hv?`<span class="tag omen ${hv.beat<S.beat+3?'now':''}" title="重击预警：这一下很重，提前想好怎么接">${SVG.BURST}${hv.beat<S.beat+3?'本回合':'下回合'} · 第 ${roman(hv.beat)} 拍 ${hv.label} ${hv.dmg}</span>`:'')
+    +(inc&&!S.over?`<span class="tag intent" title="本回合 3 拍里敌人攻击的总点数（未算格挡、闪身和拼刀）">${SVG.CLAW}来袭 ${inc}</span>`:'');
   $('enemyStatus').innerHTML=st+(S.tw?`<span class="tag twist" title="${TWISTS[S.tw].d}">异纹 · ${TWISTS[S.tw].n}</span>`:'')+(F.status?F.status():'')+(S.poison?`<span class="tag p2">中毒 ${S.poison} 层</span>`:'');
   $('dock').classList.toggle('busy',S.busy);
   $('sandNum').textContent=S.sand;
@@ -43,6 +47,9 @@ function renderTop(){
   $('latest').innerHTML=S.log[0]?`<span class="t">${roman(S.log[0].t)}</span>${S.log[0].msg}`:'';
   $('log').innerHTML=S.log.map(l=>`<p><span class="t">${roman(l.t)}</span>${l.msg}</p>`).join('');
 }
+// a heavy blow: a charged attack, the finisher, or any attack of 16 or more. The loom marks it a turn ahead and the foe's plate names the nearest one
+const heavy=e=>e.side==='e'&&!e.na&&(e.kind==='j'||e.fin||e.dmg>=16);
+const nextHeavy=()=>S.events.filter(e=>heavy(e)&&e.beat>S.doneUpTo&&e.beat<S.beat+6).sort((a,b)=>a.beat-b.beat)[0];
 const archName=a=>Object.values(CLASSES).map(K=>K.arch[a]).find(Boolean);
 // one card face, shared by the hand and the reward screen; opt.i is its hand index, opt.off disables it
 function cardHtml(k,opt={}){const C=CARDS[k];const rr=C.rr?'<span class="rr">稀有</span>':'';const rg=C.r&&!C.c;const ex=C.cast?`<span class="cx" style="color:var(--indigo)">吟唱 ${C.cast} 拍 · ${C.el}</span>`:'';return `<button class="card ${opt.cls||''} ${rg?'rg':''} ${C.ks?'ks':''} ${C.rr?'rare':''} ${C.st?'st':''}" ${opt.attr||''} data-t="${C.t}" ${opt.off?'disabled':''}>
@@ -112,7 +119,7 @@ function liveSlot(b,o){
   const now=b<S.beat+3,far=b>=S.beat+baseView();
   const tg=pend?pend.tg:null;
   const tgt=(tg==='pair'&&b<S.beat+W()-1)||tg==='any'||tg==='h'||tg==='e'||(tg==='b4'&&b<=S.beat+3)||(tg==='cast'&&b>=S.beat+pend.cast-1)||(tg==='sp'&&(cs.length>0||cw.length>0));
-  const ech=ae.map(e=>{const warn=e.kind==='j'&&b-S.beat<3;return `<div class="chip e ${e.kind==='j'?'j':''} ${e.na?(e.sh?'sh':'na'):''} ${e.fin?'fin':''} ${warn?'warn':''} ${tg==='e'&&!e.locked?'pick':''} " data-id="${e.id}">${foeGlyph(e)}${e.label}${e.na?'':` <b>${e.dmg}</b>`}${e.locked?'<span class="lock">锁</span>':''}</div>`}).join('')
+  const ech=ae.map(e=>{const hv=heavy(e),warn=hv&&b<S.beat+3,soon=hv&&!warn&&b<S.beat+6;return `<div class="chip e ${e.kind==='j'?'j':''} ${e.na?(e.sh?'sh':'na'):''} ${e.fin?'fin':''} ${warn?'warn':''} ${soon?'soon':''} ${tg==='e'&&!e.locked?'pick':''} " data-id="${e.id}">${foeGlyph(e)}${e.label}${e.na?'':` <b>${e.dmg}</b>`}${e.locked?'<span class="lock">锁</span>':''}</div>`}).join('')
     +gs.map(()=>`<div class="chip g">残影</div>`).join('')+ws.map(w=>`<div class="chip w">${SVG.SHIELD}${w.v?'塔盾':'盾'} −${w.v||SHIELD}</div>`).join('')+ds.map(()=>`<div class="chip d">闪身</div>`).join('')+ms.map(()=>`<div class="chip e mir">镜影</div>`).join('');
   const hch=hs.map(e=>`<div class="chip h ${e.ch?'ch':''} ${e.fx?'fx':''} ${e.rev?'rev':''} ${tg==='h'?'pick':''}" data-id="${e.id}">${e.rev?'':SVG.SWORD}${e.rev?'逆':e.fx?'重击':'击'} <b>${e.dmg}</b></div>`).join('')
     +ks.map(k=>`<div class="chip k">${k.v?'破绽':'标记'} ×${k.v||2}</div>`).join('')
@@ -152,7 +159,7 @@ function renderHint(pend,base){
   if(!h&&pend&&hov?.err)h=hov.err;
   if(!h&&pend&&hov?.fc){const a=sumTxt(sumRecs(hov.fc.alt.out)),o=sumTxt(sumRecs(base));h=`${pend.tg==='sp'?'用在':'放在'}第 ${roman(hov.b)} 拍${pend.tg==='sp'?'的法术':''}：本回合 <b>${a}</b>${a!==o?`（原来 ${o}）`:'（没有变化）'}。${TOUCH?'再点一次':'点击'}确认出牌。`}
   if(!h&&pend)h=HINTS[pend.tg];
-  if(!h&&S.busy)h='时针正在走过本回合的 3 拍……';
+  if(!h&&S.busy)h=HURRY.on?'时针加快了……':'时针正在走过本回合的 3 拍……点一下画面或按空格可以加快。';
   if(!h&&!S.busy)h='亮色的 3 拍会在本回合结算，交锋一栏是它们的结果。';
   const el=$('hint');
   el.className='hint'+(hintMsg?' err':pend?' pend':'');
@@ -160,14 +167,14 @@ function renderHint(pend,base){
 }
 
 /* ---------- Input: pick a card, then a beat ---------- */
-$('hand').addEventListener('click',e=>{
-  const c=e.target.closest('.card');if(!c||c.disabled)return;
-  const i=+c.dataset.i,C=CARDS[S.hand[i]];
+$('hand').addEventListener('click',e=>{const c=e.target.closest('.card');if(c&&!c.disabled)takeCard(+c.dataset.i)});
+function takeCard(i){
+  const C=CARDS[S.hand[i]];if(!C||S.busy||S.over)return;
   if(S.pending===i){S.pending=null;SFX('cancel');render();return}
   if(C.c>S.sand)return setHint('时之砂不足');
   if(C.r&&S.rage<C.r)return setHint('怒气不足');
   if(C.tg){S.pending=i;hintMsg='';SFX('pick');render()}else playCard(i);
-});
+}
 // what the pointer is on: the slot, and a chip only if that action really sits on this beat now,
 // so a chip the preview has moved under the pointer never retargets the card
 function aimAt(el){
@@ -199,6 +206,17 @@ $('timeline').addEventListener('click',e=>{
 $('hint').addEventListener('click',e=>{if(e.target.id==='cancelBtn'){S.pending=null;SFX('cancel');render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.pending!=null){S.pending=null;SFX('cancel');render()}});
 $('endBtn').addEventListener('click',endTurn);
+// keys 1–9 pick a card. Pressed while the beats still resolve, the key is buffered and acts as soon as the new hand is dealt
+// (if that comes within BUF_MS); Space, or a tap on the board, hurries the clock hand through the rest of the turn
+let BUF=null;const BUF_MS=700;
+const onBoard=()=>$('scr').hidden&&$('pick').hidden;
+function flushBuf(){const b=BUF;BUF=null;if(b&&performance.now()-b.t<BUF_MS)takeCard(b.i)}
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea')||!onBoard())return;
+  if(/^[1-9]$/.test(e.key)){const i=+e.key-1;if(S.busy)BUF={i,t:performance.now()};else if(!S.over&&S.hand[i]){const c=document.querySelector(`#hand .card[data-i="${i}"]`);if(c&&!c.disabled)takeCard(i)}}
+  else if(e.code==='Space'&&S.busy){e.preventDefault();hurry()}
+});
+['arena','tlscroll','dock'].forEach(id=>$(id).addEventListener('pointerdown',()=>{if(S.busy)hurry()}));
 $('undoBtn').addEventListener('click',undoCard);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&UNDO.length){e.preventDefault();undoCard()}});
 $('speedBtn').addEventListener('click',()=>{SPEED.v={1:2,2:4,4:1}[SPEED.v];try{localStorage.setItem('cr-speed',SPEED.v)}catch(e){}applySpeed();SFX('tap')});

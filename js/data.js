@@ -250,7 +250,6 @@ const roman=n=>{const k=((n-1)%12)+1;const lap=Math.floor((n-1)/12);return ROM[k
 const $=id=>document.getElementById(id);
 // an image path made absolute: a url() handed to a CSS variable would otherwise resolve against css/, not the page
 const art=p=>new URL(p,document.baseURI).href;
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* Embroidered glyphs, all drawn in currentColor so a patch or tab can dye them */
 const star=(cx,cy,n,ro,ri)=>'M'+Array.from({length:n*2},(_,i)=>{const r=i%2?ri:ro,a=Math.PI*i/n-Math.PI/2;return (cx+r*Math.cos(a)).toFixed(1)+' '+(cy+r*Math.sin(a)).toFixed(1)}).join('L')+'Z';
@@ -281,6 +280,7 @@ const SVG={
   TOWER:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l-3 6h6zM9.5 7h5v4h-5zM8.5 11h7v5h-7zM7 16h10v6H7z"/></svg>',
   CARDS:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="11" height="15" rx="1" transform="rotate(-10 8.5 13.5)"/><rect x="10" y="3" width="11" height="15" rx="1"/></svg>',
   FLAG:`<svg viewBox="0 0 64 120"><path d="M2 0h60v104l-30-18-30 18z" fill="#923f35"/><path d="M8 6h48v88l-24-14-24 14z" fill="none" stroke="#cfa95f" stroke-width="1.6" stroke-dasharray="3 2"/><path d="${star(32,44,8,18,8)}" fill="#e8d9b9"/><circle cx="32" cy="44" r="5" fill="#923f35" stroke="#cfa95f" stroke-width="1.5"/></svg>`,
+  MOTION:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0"/><path d="M3 12h4M17 12h4" opacity=".55"/></svg>',
   SOUND:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
   SFXONLY:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/></svg>',
   MUTE:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',

@@ -66,6 +66,13 @@ button{font-family:var(--f-body);cursor:pointer;color:inherit}
 .half.foe .art{background-position:70% 25%;-webkit-mask-image:linear-gradient(270deg,#000 80%,transparent);mask-image:linear-gradient(270deg,#000 80%,transparent)}
 .half::after{content:"";position:absolute;inset:auto 0 0;height:34%;pointer-events:none;background:linear-gradient(0deg,rgba(32,45,58,.7),transparent)}
 .half.foe.rage .art{filter:saturate(1.25) sepia(.25) hue-rotate(-12deg)}
+/* the foe winds up for a heavy blow: an ember glow at its feet */
+.half.foe.charging::after{background:linear-gradient(0deg,rgba(146,63,53,.75),rgba(146,63,53,.18) 55%,transparent);animation:breathe 1.4s ease-in-out infinite}
+/* little life left: the hero's half darkens at the edges */
+.arena.low .half.hero::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 70px rgba(146,63,53,.75);animation:breathe 1.2s ease-in-out infinite}
+/* the impact frame of the heaviest blows: two frames of stark ink */
+.arena.impact .art{filter:grayscale(1) contrast(2.6) brightness(1.25)!important}
+.arena.impact .flash{opacity:0!important}
 .half.foe.rage::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 60% 45%,rgba(146,63,53,.38),transparent 70%);animation:breathe 1.8s ease-in-out infinite}
 @keyframes breathe{50%{opacity:.35}}
 .roundel{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);height:min(50%,170px);aspect-ratio:1;z-index:4;pointer-events:none;color:var(--gold2)}
@@ -86,12 +93,19 @@ button{font-family:var(--f-body);cursor:pointer;color:inherit}
 .lr .res{font-size:13px;color:var(--gold3);letter-spacing:.06em}
 .lr .gauge{position:absolute;left:22px;right:22px;bottom:4px;height:3px;background:rgba(32,45,58,.55)}
 .lr .gauge i{position:absolute;inset:0 auto 0 0}
-.lr .gauge .lag{background:var(--flax);opacity:.55;transition:width .7s .35s ease-in}
-.lr .gauge .cur{background:var(--gold3);transition:width .25s ease-out}
+.lr .gauge .lag{background:var(--flax);opacity:.7}
+.lr .gauge .lag.heal{background:#b9c9a3;opacity:.9}
+.lr .gauge .cur{background:var(--gold3)}
 .tag{display:inline-block;padding:1px 9px;font-size:12px;line-height:1.6;color:var(--ink);background:var(--flax2);border-left:3px solid var(--gold);box-shadow:0 1px 0 rgba(0,0,0,.25)}
 .tag.ok{border-color:var(--moss)} .tag.rg{border-color:var(--madder)} .tag.cb{border-color:var(--moss2)} .tag.mg{border-color:var(--indigo2)}
 .tag.sh{border-color:var(--ice)} .tag.mr{border-color:var(--t-frb)}
 .tag.p2{border-color:var(--madder);background:var(--madder);color:var(--flax2);animation:pulse 1.6s infinite}
+/* the foe's intent: what this turn's three beats hold, and the nearest heavy blow */
+.tag.intent,.tag.omen{display:inline-flex;align-items:center;gap:5px}
+.tag svg{width:13px;height:13px;flex:none}
+.tag.intent{border-color:var(--madder);font-weight:700}
+.tag.omen{border-color:var(--gold3);background:var(--indigo);color:var(--gold3);font-weight:700}
+.tag.omen.now{background:var(--madder);color:var(--flax2);animation:pulse 1s infinite}
 @keyframes pulse{50%{filter:brightness(1.18)}}
 .mood{width:34px;height:34px;border-radius:50%;border:2px solid var(--gold2);background:var(--indigo) center/cover;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .mood.judge{border-color:var(--gold3)} .mood.rage{border-color:var(--madder3);box-shadow:0 0 0 2px var(--madder)}
@@ -102,10 +116,9 @@ button{font-family:var(--f-body);cursor:pointer;color:inherit}
 .floats .pt{position:absolute;left:50%;top:45%;border-radius:1px;pointer-events:none}
 .floats .pt.round{border-radius:50%}
 #goldNo{display:inline-block}
-.flt{position:absolute;left:50%;top:30%;transform:translateX(-50%);font-family:var(--f-display);font-weight:900;font-size:34px;white-space:nowrap;animation:rise 1.3s ease-out forwards;color:var(--flax2);-webkit-text-stroke:1px var(--indigo);paint-order:stroke fill;text-shadow:0 2px 0 var(--indigo)}
+.flt{position:absolute;left:50%;top:30%;transform:translateX(-50%);font-family:var(--f-display);font-weight:900;font-size:34px;white-space:nowrap;color:var(--flax2);-webkit-text-stroke:1px var(--indigo);paint-order:stroke fill;text-shadow:0 2px 0 var(--indigo)}
 .flt.dmg{color:var(--gold3)} .flt.big{font-size:54px;color:var(--gold3);text-shadow:0 3px 0 var(--madder2),0 0 0 var(--indigo)}
 .flt.hurt{color:#f0a493} .flt.info{font-size:19px;color:var(--flax2);letter-spacing:.12em;-webkit-text-stroke:0;text-shadow:0 1px 3px var(--indigo),0 0 8px var(--indigo)} .flt.heal{color:#b9c9a3}
-@keyframes rise{0%{opacity:0;transform:translate(-50%,14px) scale(.6)}14%{opacity:1;transform:translate(-50%,0) scale(1.15)}28%{transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-80px) scale(1)}}
 .flash{position:absolute;inset:0;z-index:7;pointer-events:none;background:radial-gradient(circle,rgba(234,211,154,.55),transparent 65%);opacity:0}
 .flash.on{animation:flash .45s ease-out}
 @keyframes flash{0%{opacity:1}100%{opacity:0}}
@@ -181,7 +194,10 @@ button{font-family:var(--f-body);cursor:pointer;color:inherit}
 .chip b{font-weight:900;font-variant-numeric:tabular-nums}
 .chip.e{background-color:var(--madder);background-image:var(--linen)}
 .chip.e.j{background-color:var(--madder2);box-shadow:inset 0 0 0 2px var(--gold2)}
-.chip.e.j.warn{animation:pulse 1.1s infinite}
+/* heavy blows: this turn they throb, a turn ahead they are hatched in gold */
+.chip.e.warn{animation:warn 1s infinite;box-shadow:inset 0 0 0 2px var(--gold3)}
+@keyframes warn{50%{filter:brightness(1.3) drop-shadow(0 0 6px var(--madder3))}}
+.chip.e.soon{box-shadow:inset 0 0 0 2px var(--gold3);background-image:repeating-linear-gradient(-45deg,rgba(234,211,154,.3) 0 5px,transparent 5px 11px),var(--linen)}
 .chip.e.na{background:var(--flax2);color:var(--madder);box-shadow:inset 0 0 0 1.5px var(--madder);font-size:14px}
 .chip.e.na::before{border-color:rgba(146,63,53,.4)}
 .chip.e.sh{background:var(--stone) var(--linen);color:var(--flax2);font-size:14px}
@@ -751,7 +767,7 @@ button{font-family:var(--f-body);cursor:pointer;color:inherit}
 @media (max-width:820px){
   .mast{padding:8px 2px 6px;gap:6px 12px}.vine{display:none}
   .meta{font-size:14px;flex-wrap:wrap}.meta>*{padding:2px 10px}.tbtn{font-size:14px}
-  #soundBtn .lb{display:none}
+  #soundBtn .lb,#motionBtn .lb{display:none}
   .undobtn{font-size:13px;padding:5px 4px}
   .arena{height:240px}
   .roundel{height:84px;top:36%}
@@ -787,4 +803,9 @@ button{font-family:var(--f-body);cursor:pointer;color:inherit}
   .cart .nm{padding:8px 46px}.cart .nm::before,.cart .nm::after{width:26px;height:26px;margin-top:-13px}
 }
 @media (max-width:460px){.logo span{display:none}.btn{font-size:17px;letter-spacing:.1em}.btn.go,.btn.red{font-size:21px}}
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}}
+/* motion off (the 动效 button, or a system asking for reduced motion): no CSS animation, but floats and banners still show */
+body.calm *{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}
+body.calm .flt{transform:translate(-50%,-30px)}
+body.calm .banner.show{animation:none!important;opacity:1}
+/* hit-stop: the CSS loops hold still with the tweens */
+body.stop *{animation-play-state:paused!important}

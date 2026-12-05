@@ -1,9 +1,22 @@
 /* ---------- Motion (GSAP + DrawSVG, Physics2D, CustomWiggle; canvas-confetti for the gold flakes):
    a move pulls a thread, a resonance ties a knot, a parry cuts the foe's patch and folds it back;
-   blows lunge and shake, spells burst on the foe, the hand is dealt from the pile and swept back,
+   blows lunge, squash and shake the arena by how hard they land, spells burst on the foe, the hand is dealt from the pile and swept back,
    a beaten foe unravels into threads; victory is stitched in, defeat frays at the lower edge, the summit unrolls ---------- */
-const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches||!window.gsap;
-if(!CALM){gsap.registerPlugin(DrawSVGPlugin,Physics2DPlugin,CustomEase,CustomWiggle);CustomWiggle.create('quake',{wiggles:6,type:'easeOut'})}
+// how much the screen moves: full (screen shake, hit-stop, flashes), soft (the same moves without those three) or off.
+// Kept in localStorage; a system that asks for reduced motion starts at off. CALM means no animation at all (sounds still play)
+const MOTION={v:matchMedia('(prefers-reduced-motion:reduce)').matches?'off':'full'};
+try{const m=localStorage.getItem('cr-motion');if(['full','soft','off'].includes(m))MOTION.v=m}catch(e){}
+const MOTION_UI={full:'全开',soft:'轻柔',off:'关闭'};
+let CALM=true;
+const JOLT=()=>!CALM&&MOTION.v==='full';
+if(window.gsap){gsap.registerPlugin(DrawSVGPlugin,Physics2DPlugin,CustomEase,CustomWiggle);CustomWiggle.create('quake',{wiggles:6,type:'easeOut'})}
+function applyMotion(){
+  CALM=MOTION.v==='off'||!window.gsap;document.body.classList.toggle('calm',CALM);
+  $('motionBtn').innerHTML=SVG.MOTION+`<span class="lb">${MOTION_UI[MOTION.v]}</span>`;
+  $('motionBtn').title=`动效：${MOTION_UI[MOTION.v]}（全开 → 轻柔：不震屏、不顿帧、不闪光 → 关闭：没有动画，只留音效）`;
+}
+applyMotion();
+$('motionBtn').addEventListener('click',()=>{MOTION.v={full:'soft',soft:'off',off:'full'}[MOTION.v];try{localStorage.setItem('cr-motion',MOTION.v)}catch(e){}applyMotion()});
 const NS='http://www.w3.org/2000/svg';
 function svgEl(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
 const wrapBox=()=>$('tlwrap').getBoundingClientRect();
@@ -53,28 +66,61 @@ function cutThread(b){
     .to([...halves,cut,back],{opacity:0,duration:.3},'+=.05');
 }
 // after a beat resolves: tie a knot where attacks met, cut the foe's patch on a parry
-function beatFx(h){const t=h.rec&&tagOf(h.rec);if(!t)return;if(t.t==='弹反'){SFX('parry');tieKnot(h.b);cutThread(h.b)}else if(t.c==='res'){SFX('knot');tieKnot(h.b)}}
+function beatFx(h){const t=h.rec&&tagOf(h.rec);if(!t)return;if(t.t==='弹反'){SFX('parry');tieKnot(h.b);cutThread(h.b);if(JOLT()){trauma(.3);hitStop(80);restart($('flash'),'on',500)}}else if(t.c==='res'){SFX('knot');tieKnot(h.b)}}
 
 /* ---------- The stage: blows, guards, spells ---------- */
 const side=who=>who==='hero'?{art:$('heroArt'),box:$('heroFloats'),foe:$('enemyArt'),dir:-1}:{art:$('enemyArt'),box:$('enemyFloats'),foe:$('heroArt'),dir:1};
 const rr=([a,b])=>a+Math.random()*(b-a),any=a=>a[Math.floor(Math.random()*a.length)];
 // what a float means for the ear and the eye; damage floats are blows, a few words are guards and dodges
 const FLOAT_FX=[[/弹反/,'parry'],[/共鸣/,'knot'],[/格挡|盾|帷幕|冰甲|屏障|静音织物|图腾|打结绳/,'block',(w)=>guard(w)],[/闪身|残影|落空/,'dodge',w=>ghost(w)],[/毒/,'poison',w=>burst(w,'poison')],[/霜冻|冻结|冻碎/,'ice',w=>burst(w,'ice')],[/打断/,'err'],[/连击|潮汐|破招/,'spawn']];
-function floatFx(who,text,cls){
-  if(cls==='dmg'||cls==='big'||cls==='hurt'){SFX(cls==='dmg'?'hit':cls);strike(who,cls==='big'?2:cls==='hurt'?1.3:1);return}
+// how hard a blow lands, by its damage: the lunge, the screen shake (trauma), the hit-stop in ms, a flash, an impact frame and the sound
+const TIERS=[[40,{k:2.6,tr:.8,stop:150,flash:1,frame:1,sfx:'crush'}],[25,{k:2,tr:.55,stop:100,flash:1,sfx:'big'}],[10,{k:1.3,tr:.3,stop:50,sfx:'hit'}],[0,{k:.85,tr:.14,stop:0,sfx:'hit'}]];
+const tierOf=n=>TIERS.find(([m])=>n>=m)[1];
+// d is the float's element: it pops in large, settles and drifts up (CSS shows it still when there is no motion)
+function floatFx(who,text,cls,d){
+  const n=Math.abs(parseInt(text))||0;
+  if(d){if(CALM)setTimeout(()=>d.remove(),1400);else popFloat(d,cls,n)}
+  if(cls==='dmg'||cls==='big'||cls==='hurt'){const T=tierOf(n);SFX(cls==='hurt'?(n>=25?'crush':'hurt'):T.sfx);strike(who,cls==='hurt'?{...T,tr:Math.min(1,T.tr*1.25)}:T);return}
   if(cls==='heal'){SFX('heal');burst(who,'heal');return}
   const m=FLOAT_FX.find(([re])=>re.test(text));if(!m)return;SFX(m[1]);if(!CALM&&m[2])m[2](who);
 }
-// the striker lunges, the struck one shakes and blanches, a slash is drawn across it; a big blow shakes the arena and stops time for a blink
-function strike(who,k){
-  if(CALM)return;const T=side(who);
-  gsap.timeline().to(T.foe,{x:T.dir*16*k,scale:1+.03*k,rotation:T.dir*2*k,duration:.09,ease:'power2.in',overwrite:true}).to(T.foe,{x:0,scale:1,rotation:0,duration:.4,ease:'power3.out'});
-  gsap.fromTo(T.art,{x:0},{x:T.dir*12*k,duration:.5,ease:'quake',overwrite:true,clearProps:'x'});
-  gsap.fromTo(T.art,{filter:'brightness(1.8) sepia(.6)'},{filter:'brightness(1) sepia(0)',duration:.35,clearProps:'filter'});
-  slash(T.box,who==='hero'?'#b4574a':'#ead39a',k);
-  if(k>=2){gsap.fromTo('#arena',{y:0},{y:8,duration:.55,ease:'quake',clearProps:'y'});restart($('flash'),'on',500);setTimeout(hitStop,90)}
+function popFloat(d,cls,n){
+  const f=cls==='dmg'||cls==='big'||cls==='hurt'?Math.min(1.7,.85+n/50):1,peak=cls==='info'?1.12:1.45;
+  // floats that land together stack upwards instead of printing over each other
+  const stack=Math.min(3,d.parentNode.querySelectorAll('.flt').length-1);
+  gsap.timeline({onComplete:()=>d.remove()})
+    .set(d,{xPercent:-50,y:-stack*34,transformOrigin:'50% 80%'})
+    .fromTo(d,{scale:.3*f,opacity:0,rotation:rr([-9,9])},{scale:peak*f,opacity:1,rotation:0,duration:.09,ease:'power2.out'})
+    .to(d,{scale:f,duration:.24,ease:'back.out(3)'})
+    .to(d,{x:rr([-30,30]),y:cls==='info'?'-=46':'-=84',opacity:0,duration:.75,ease:'power1.in'},'+=.3');
 }
-function hitStop(){gsap.globalTimeline.timeScale(.05);setTimeout(()=>gsap.globalTimeline.timeScale(1),85)}
+// the striker lunges, the struck one is squashed, shakes and blanches, a slash is drawn across it;
+// with full motion the arena takes trauma, time stops for a blink at contact, and the heaviest blows get a flash and an impact frame
+function strike(who,T){
+  if(CALM)return;const P=side(who),k=T.k;
+  gsap.timeline().to(P.foe,{x:P.dir*16*k,scale:1+.03*k,rotation:P.dir*2*k,duration:.09,ease:'power2.in',overwrite:'auto'}).to(P.foe,{x:0,scale:1,rotation:0,duration:.4,ease:'power3.out'});
+  gsap.fromTo(P.art,{x:0},{x:P.dir*12*k,duration:.5,ease:'quake',overwrite:'auto',clearProps:'x'});
+  gsap.fromTo(P.art,{scaleX:1+.035*k,scaleY:1-.035*k},{scaleX:1,scaleY:1,duration:.55,ease:'elastic.out(1,.4)',overwrite:'auto'});
+  gsap.fromTo(P.art,{filter:`brightness(${1.5+.25*k}) sepia(.6)`},{filter:'brightness(1) sepia(0)',duration:.3+.05*k,clearProps:'filter'});
+  slash(P.box,who==='hero'?'#b4574a':'#ead39a',k);
+  if(!JOLT())return;
+  trauma(T.tr);
+  if(T.stop)setTimeout(()=>hitStop(T.stop),70);
+  if(T.flash)restart($('flash'),'on',500);
+  if(T.frame)setTimeout(()=>restart($('arena'),'impact',80),70);
+}
+// screen shake from trauma: blows add trauma (0..1), it drains by itself, and the arena shakes by trauma squared on smooth noise
+const QUAKE={t:0,on:false};
+function trauma(a){if(!JOLT())return;QUAKE.t=Math.min(1,QUAKE.t+a);if(!QUAKE.on){QUAKE.on=true;gsap.ticker.add(quakeTick)}}
+function quakeTick(time,dt){
+  QUAKE.t=Math.max(0,QUAKE.t-dt/1000*1.5);const s=QUAKE.t*QUAKE.t;
+  if(!s||CALM){QUAKE.t=0;gsap.set('#arena',{clearProps:'x,y,rotation'});gsap.ticker.remove(quakeTick);QUAKE.on=false;return}
+  const w=i=>Math.sin(time*(29+i*7)+i*1.7)*.6+Math.sin(time*(53+i*11)+i*4.1)*.4;
+  gsap.set('#arena',{x:16*s*w(1),y:11*s*w(2),rotation:.9*s*w(3)});
+}
+// hit-stop: every tween and CSS loop slows to a crawl for a few dozen ms
+let stopT=0;
+function hitStop(ms){if(!JOLT())return;gsap.globalTimeline.timeScale(.04);document.body.classList.add('stop');clearTimeout(stopT);stopT=setTimeout(()=>{gsap.globalTimeline.timeScale(1);document.body.classList.remove('stop')},ms)}
 // an svg laid over a half in its own pixels, so DrawSVG can measure the strokes
 function overlay(box){const w=box.clientWidth||400,h=box.clientHeight||300;return [svgEl('svg',{class:'slash',viewBox:`0 0 ${w} ${h}`},box),w,h]}
 function slash(box,col,k){
@@ -127,6 +173,44 @@ function discardHand(){
   cards.forEach((el,i)=>{const r=el.getBoundingClientRect(),c=el.cloneNode(true);c.disabled=true;c.classList.remove('sel');
     c.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:30;pointer-events:none`;document.body.appendChild(c);
     gsap.to(c,{x:p.x-(r.left+r.width/2),y:p.y-r.top-r.height*.3,scale:.22,rotation:16,opacity:0,duration:.45,delay:i*.04,ease:'power2.in',onComplete:()=>c.remove()})});
+}
+
+// a played card: it dips first (anticipation), then is thrown up towards the loom
+function flyCard(i){
+  const el=document.querySelector(`.card[data-i="${i}"]`);if(!el||CALM)return;
+  const r=el.getBoundingClientRect(),c=el.cloneNode(true);c.classList.add('flying');c.classList.remove('sel');c.disabled=true;
+  c.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:30`;
+  document.body.appendChild(c);
+  gsap.timeline({onComplete:()=>c.remove()})
+    .to(c,{y:14,scale:.93,rotation:3,duration:.09,ease:'power2.out'})
+    .to(c,{y:-200,scale:.5,rotation:-10,opacity:0,duration:.42,ease:'power3.in'});
+}
+// where the other cards sit before one leaves the hand; the returned call slides them into the gap after the redraw
+function handSlide(i){
+  if(CALM)return ()=>{};
+  const xs=[...document.querySelectorAll('#hand .card')].map(c=>c.getBoundingClientRect().left);
+  return ()=>document.querySelectorAll('#hand .card').forEach((c,j)=>{const was=xs[j>=i?j+1:j];if(was==null)return;
+    const dx=was-c.getBoundingClientRect().left;if(Math.abs(dx)>2)gsap.from(c,{x:dx,duration:.38,ease:'back.out(1.7)',clearProps:'transform'})});
+}
+
+/* ---------- Life ribbons: a blow cuts the bright thread at once and the pale one behind it follows after a moment;
+   a heal runs a green thread ahead and the bright one catches up. key changes with the foe, so a new foe's ribbon is simply full ---------- */
+function gauge(cur,lag,pct,key){
+  const was=parseFloat(cur.dataset.p),fresh=lag.dataset.k!==key;cur.dataset.p=pct;lag.dataset.k=key;
+  if(was===pct&&!fresh)return;
+  if(window.gsap)gsap.killTweensOf([cur,lag]);
+  if(CALM||fresh||isNaN(was)){cur.style.width=lag.style.width=pct+'%';lag.classList.remove('heal');return}
+  if(pct<was){
+    lag.classList.remove('heal');gsap.set(cur,{width:pct+'%'});
+    gsap.fromTo(lag,{filter:'brightness(1.8)'},{width:pct+'%',filter:'brightness(1)',duration:.6,delay:.45,ease:'power2.in'});
+    gsap.fromTo(cur.closest('.lr'),{x:0},{x:Math.min(10,2+(was-pct)/3),duration:.4,ease:'quake',clearProps:'x'});
+  }else{lag.classList.add('heal');gsap.set(lag,{width:pct+'%'});gsap.to(cur,{width:pct+'%',duration:.5,delay:.25,ease:'power2.out'})}
+}
+// the life number rolls to its new value
+function rollTo(el,v,max){
+  const was=+el.dataset.v;el.dataset.v=v;
+  if(isNaN(was)||was===v||CALM||el.dataset.m!==String(max)){el.dataset.m=max;el.textContent=`${v} / ${max}`;return}
+  const o={n:was};gsap.to(o,{n:v,duration:.35,ease:'power1.out',overwrite:true,onUpdate:()=>el.textContent=`${Math.round(o.n)} / ${max}`});
 }
 
 /* ---------- A fight begins and ends ---------- */
