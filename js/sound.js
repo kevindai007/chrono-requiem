@@ -1,5 +1,5 @@
 /* ---------- Sound (Tone.js): every effect is synthesised on the spot, so file:// needs no audio files.
-   The palette is a loom: the shuttle's swish and the beater's knock, silk strings, a brass clock bell, shears;
+   Repeated sounds vary a little in pitch and loudness each time. The palette is a loom: the shuttle's swish and the beater's knock, silk strings, a brass clock bell, shears;
    a low harp drifts underneath in three moods (the road, a fight, the last two storeys) ---------- */
 const SOUND={mode:'all',mood:null};
 try{const m=localStorage.getItem('cr-sound');if(['all','sfx','off'].includes(m))SOUND.mode=m}catch(e){}
@@ -33,16 +33,21 @@ function buildAudio(){
 
 /* the recipes */
 let tock=0;
+// randomised variation: a sound heard over and over (blows, guards, draws) is nudged up or down by up to JITTER[name] semitones
+// and played a little softer or louder each time, so the twentieth hit does not sound like a loop; tunes are left in tune
+const JITTER={hit:1.5,big:1,crush:.8,hurt:1.5,block:1.2,parry:.7,dodge:1.5,draw:2,play:1,sweep:1,poison:1,fire:1,ice:.5,thunder:1,snip:1,tap:1,err:.5,spawn:.5,tick:.3,coin:.4};
+const JIT={p:0,v:1};
+const jn=n=>JIT.p?Tone.Frequency(n).transpose(JIT.p).toFrequency():n,jv=v=>v*JIT.v,jf=f=>f*2**(JIT.p/12);
 // PluckSynth needs an AudioWorklet, which file:// refuses, so the silk string is a short FM pluck
-const pluck=(n,dt=0,v=1)=>AU.silk.triggerAttackRelease(n,.4,Tone.now()+dt,v);
-const wood=(n,dt=0,v=.6,d=.05)=>AU.wood.triggerAttackRelease(n,d,vt(AU.wood,dt),v);
-const drum=(n,dt=0,v=.8)=>AU.drum.triggerAttackRelease(n,.3,vt(AU.drum,dt),v);
-const metal=(n,dt=0,v=.7)=>AU.metal.triggerAttackRelease(n,.25,vt(AU.metal,dt),v);
-const bell=(ns,dt=0,v=.4)=>AU.bell.triggerAttackRelease(ns,1.2,Tone.now()+dt,v);
+const pluck=(n,dt=0,v=1)=>AU.silk.triggerAttackRelease(jn(n),.4,Tone.now()+dt,jv(v));
+const wood=(n,dt=0,v=.6,d=.05)=>AU.wood.triggerAttackRelease(jn(n),d,vt(AU.wood,dt),jv(v));
+const drum=(n,dt=0,v=.8)=>AU.drum.triggerAttackRelease(jn(n),.3,vt(AU.drum,dt),jv(v));
+const metal=(n,dt=0,v=.7)=>AU.metal.triggerAttackRelease(jn(n),.25,vt(AU.metal,dt),jv(v));
+const bell=(ns,dt=0,v=.4)=>AU.bell.triggerAttackRelease(ns.map(jn),1.2,Tone.now()+dt,jv(v));
 const harp=(ns,gap=.09,v=.45,dt=0)=>ns.forEach((n,i)=>AU.harp.triggerAttackRelease(n,.7,Tone.now()+dt+i*gap,v));
 // a burst of filtered noise whose filter slides from f0 to f1: the shuttle, a slash, a flame
 function swish(voice,len,f0,f1,v=.6,dt=0,att=.004){const n=AU[voice],t=vt(n,dt);n.envelope.attack=att;
-  n.f.frequency.cancelScheduledValues(t);n.f.frequency.setValueAtTime(f0,t);n.f.frequency.exponentialRampToValueAtTime(f1,t+len);n.triggerAttackRelease(len,t,v)}
+  n.f.frequency.cancelScheduledValues(t);n.f.frequency.setValueAtTime(jf(f0),t);n.f.frequency.exponentialRampToValueAtTime(jf(f1),t+len);n.triggerAttackRelease(len,t,jv(v))}
 const SFX_BOOK={
   tap:()=>wood('A5',0,.3,.03),
   pick:()=>pluck('E5'),
@@ -57,6 +62,8 @@ const SFX_BOOK={
   hit:()=>{drum('E2',0,.7);swish('crunch',.08,1400,500,.45);swish('snip',.06,6000,3000,.5)},
   big:()=>{drum('A1',0,1);swish('crunch',.22,2000,300,.8);metal('C3',.01,.55);bell(['D3','A3'],.02,.25)},
   hurt:()=>{drum('C2',0,.9);swish('crunch',.14,700,200,.8)},
+  crush:()=>{drum('E1',0,1);drum('A1',.05,.8);swish('crunch',.32,2400,180,.95);metal('A2',.01,.7);bell(['A2','E3'],.03,.3)},
+  omen:()=>{bell(['A2','E3'],.25,.4);drum('A1',.25,.45)},
   knot:()=>{pluck('D5');pluck('A5',.02);harp(['D6'],0,.25,.06)},
   parry:()=>{metal('C4',0,.9);swish('snip',.035,7000,5000,.8);swish('snip',.035,7000,5000,.8,.08);pluck('E6',.04,.7)},
   block:()=>{wood('C3',0,.9,.08);drum('G2',.01,.4)},
@@ -82,7 +89,8 @@ const lastPlay={};
 function SFX(name){
   if(SIM||!AU||SOUND.mode==='off')return;
   const now=performance.now();if(now-(lastPlay[name]||0)<45)return;lastPlay[name]=now;
-  try{SFX_BOOK[name]?.()}catch(e){}
+  const j=JITTER[name];JIT.p=j?(Math.random()*2-1)*j:0;JIT.v=j?.82+Math.random()*.18:1;
+  try{SFX_BOOK[name]?.()}catch(e){}finally{JIT.p=0;JIT.v=1}
 }
 
 /* the music under it: a harp that picks notes from the mood's scale, over one held drone */

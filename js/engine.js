@@ -130,7 +130,7 @@ function log(msg){S.log.unshift({t:S.beat,msg});S.log=S.log.slice(0,40)}
 
 function restart(el,cls,ms){el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);if(ms)setTimeout(()=>el.classList.remove(cls),ms)}
 function banner(title,sub,red){if(FX)FX.push({who:'b',text:title});if(SIM)return;const b=$('banner');b.querySelector('b').textContent=title;b.querySelector('span').textContent=sub||'';b.classList.toggle('red',!!red);restart(b,'show',1650);SFX(/^第 \d+ 回合$/.test(title)?'turn':'banner')}
-function flt(who,text,cls){if(FX)FX.push({who,text,cls});if(SIM)return;const box=$(who==='hero'?'heroFloats':'enemyFloats');const d=document.createElement('div');d.className='flt '+cls;d.textContent=text;d.style.left=(38+Math.random()*24)+'%';box.appendChild(d);setTimeout(()=>d.remove(),1400);floatFx(who,text,cls)}
+function flt(who,text,cls){if(FX)FX.push({who,text,cls});if(SIM)return;const box=$(who==='hero'?'heroFloats':'enemyFloats');const d=document.createElement('div');d.className='flt '+cls;d.textContent=text;d.style.left=(38+Math.random()*24)+'%';box.appendChild(d);floatFx(who,text,cls,d)}
 
 // o.src: 'atk' (a hero attack beat), 'ghost' (残影 counter), 'unity'; o.res: the hit was a resonance
 function dealEnemy(raw,label,o={}){
@@ -281,14 +281,6 @@ function apply(key,target){
   return null;
 }
 
-function flyCard(i){
-  const el=document.querySelector(`.card[data-i="${i}"]`);if(!el)return;
-  if(CALM)return;
-  const r=el.getBoundingClientRect();const c=el.cloneNode(true);c.classList.add('flying');c.classList.remove('sel');c.disabled=true;
-  c.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:30`;
-  document.body.appendChild(c);
-  gsap.to(c,{y:-180,scale:.55,rotation:-8,opacity:0,duration:.5,ease:'power2.in',onComplete:()=>c.remove()});
-}
 // everything a card does to the state, with no screen effects; the real play and the preview both go through here
 function commit(i,target){
   const key=S.hand[i],C=CARDS[key],cost=costOf(C);
@@ -312,8 +304,8 @@ function playCard(i,target){
   const err=commit(i,target);
   if(err){setHint(err);return}
   if(S.hand.length>=h0||W()!==w0){UNDO=[];UNDO_LOCK=true}else UNDO.push(snap);
-  flyCard(i);SFX('play');
-  S.pending=null;render();pullThreads(before);
+  const settle=handSlide(i);flyCard(i);SFX('play');
+  S.pending=null;render();settle();pullThreads(before);
   if(S.over)setTimeout(showEnd,overFx());
 }
 // a spool from the bag: no sand, and since it can draw or move the foe, it closes the turn's undo
@@ -522,6 +514,10 @@ function nextTurn(){
 // and a parry, a clash, a banner, a heavy blow or the fight's end never drop below 60% of the full pause
 const beatWeight=r=>r.over||r.took>=25||r.net>=25||r.fx.some(x=>x.who==='b'||/^弹反|^拼刀|^打断/.test(x.text))?'key':!r.es.length&&!r.fx.length&&!r.took&&!r.net?'quiet':'';
 const beatWait=(ms,w)=>Math.round(ms*(w==='key'?Math.max(.6,1/SPEED.v):(w==='quiet'?.5:1)/SPEED.v));
+// a tap or Space while the beats resolve hurries the clock hand: the pause under way ends at once and the rest are cut short
+const HURRY={on:false,wake:null};
+const hold=ms=>new Promise(r=>{const go=()=>{clearTimeout(t);HURRY.wake=null;r()},t=setTimeout(go,HURRY.on?Math.min(ms,160):ms);HURRY.wake=go});
+function hurry(){if(!S.busy||HURRY.on)return;HURRY.on=true;HURRY.wake?.();renderBoard()}
 async function endTurn(){
   if(S.busy||S.over)return;
   const F=FL();
@@ -530,20 +526,22 @@ async function endTurn(){
   discardHand();S.discard.push(...S.hand);S.hand=[];
   for(let k=0;k<3;k++){
     const b=S.beat+k,empty=!at(b).length&&!S.events.some(e=>e.side==='c'&&e.from<=b&&e.beat>b);S.resolving=b;render();SFX('tick');
-    await sleep(beatWait(520,empty?'quiet':''));
+    await hold(beatWait(520,empty?'quiet':''));
     const snap=snapBeat(b);snap.rec=stepBeat(b);
     S.hist.forEach(h=>h.fresh=false);snap.fresh=true;S.hist.push(snap);
     render();beatFx(snap);
-    await sleep(beatWait(650,beatWeight(snap.rec)));
+    await hold(beatWait(650,beatWeight(snap.rec)));
     if(S.over)break;
   }
   S.resolving=null;
   if(!S.over){
     nextTurn();
     S.hist=S.hist.filter(h=>h.b>=S.beat-3);S.hist.forEach(h=>h.fresh=false);
-    banner(`第 ${S.turn} 回合`,`HORA ${roman(S.beat)}`);
+    // a heavy blow this turn or the next is told on the turn banner, with a low toll
+    const hv=nextHeavy();
+    banner(`第 ${S.turn} 回合`,hv?`${hv.beat<S.beat+3?'本回合':'下回合'}重击 · 第 ${roman(hv.beat)} 拍 ${hv.label} ${hv.dmg}`:`HORA ${roman(S.beat)}`,hv&&hv.beat<S.beat+3);if(hv)SFX('omen');
   }
-  S.busy=false;render();
-  if(S.over)setTimeout(showEnd,overFx());else dealHand();
+  S.busy=false;HURRY.on=false;render();
+  if(S.over)setTimeout(showEnd,overFx());else{dealHand();flushBuf()}
 }
 
